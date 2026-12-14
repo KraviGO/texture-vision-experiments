@@ -1,0 +1,19 @@
+grouping,features,model,acc,sd,n_groups
+md5 (original),bright,LR,0.362,0.011,3054
+md5 (original),bright,RF,0.763,0.018,3054
+md5 (original),lbp,LR,0.665,0.016,3054
+md5 (original),lbp,RF,0.753,0.024,3054
+md5 (original),lbp+glcm_norm,LR,0.729,0.012,3054
+md5 (original),lbp+glcm_norm,RF,0.812,0.022,3054
+cluster tau=0.15,bright,LR,0.358,0.02,3027
+cluster tau=0.15,bright,RF,0.74,0.015,3027
+cluster tau=0.15,lbp,LR,0.651,0.006,3027
+cluster tau=0.15,lbp,RF,0.739,0.024,3027
+cluster tau=0.15,lbp+glcm_norm,LR,0.724,0.008,3027
+cluster tau=0.15,lbp+glcm_norm,RF,0.798,0.029,3027
+cluster tau=0.4,bright,LR,0.358,0.017,3026
+cluster tau=0.4,bright,RF,0.739,0.011,3026
+cluster tau=0.4,lbp,LR,0.653,0.032,3026
+cluster tau=0.4,lbp,RF,0.734,0.008,3026
+cluster tau=0.4,lbp+glcm_norm,LR,0.721,0.024,3026
+cluster tau=0.4,lbp+glcm_norm,RF,0.798,0.014,3026

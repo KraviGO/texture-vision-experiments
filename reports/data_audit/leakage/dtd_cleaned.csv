@@ -1,0 +1,5 @@
+model,part,n_all,n_clean,acc_all,acc_clean
+LR,val,1878,1838,0.286,0.283
+LR,test,1873,1840,0.309,0.307
+RF,val,1878,1838,0.302,0.294
+RF,test,1873,1840,0.287,0.281

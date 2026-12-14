@@ -1,0 +1,25 @@
+features,model,direction,acc
+bright,LR,dark->bright,0.186
+bright,LR,bright->dark,0.167
+bright,LR,extremes->middle,0.556
+bright,RF,dark->bright,0.167
+bright,RF,bright->dark,0.175
+bright,RF,extremes->middle,0.368
+illum,LR,dark->bright,0.185
+illum,LR,bright->dark,0.203
+illum,LR,extremes->middle,0.398
+illum,RF,dark->bright,0.167
+illum,RF,bright->dark,0.167
+illum,RF,extremes->middle,0.221
+texture (lbp+glcm_norm),LR,dark->bright,0.269
+texture (lbp+glcm_norm),LR,bright->dark,0.349
+texture (lbp+glcm_norm),LR,extremes->middle,0.592
+texture (lbp+glcm_norm),RF,dark->bright,0.339
+texture (lbp+glcm_norm),RF,bright->dark,0.44
+texture (lbp+glcm_norm),RF,extremes->middle,0.602
+all cues + texture,LR,dark->bright,0.197
+all cues + texture,LR,bright->dark,0.306
+all cues + texture,LR,extremes->middle,0.748
+all cues + texture,RF,dark->bright,0.194
+all cues + texture,RF,bright->dark,0.268
+all cues + texture,RF,extremes->middle,0.757

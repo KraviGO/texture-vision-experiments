@@ -1,0 +1,7 @@
+backbone,params_M,inference_img_per_s,train_img_per_s
+resnet18,11.7,784.0,204.0
+resnet50,25.6,238.0,
+mobilenet_v3_large,5.5,582.0,184.0
+efficientnet_b0,5.3,402.0,100.0
+dinov2_s14,21.6,122.0,
+dinov2_b14,85.7,40.0,

@@ -1,0 +1,5 @@
+dataset,n,median,p5,share_strict,share_loose,nn_class_agree,nn_agree_if_strict
+DTD,5631,1.279,0.863,0.021,0.026,0.105,0.983
+KTH-TIPS2-b,4752,1.313,1.061,0.0,0.0,0.224,
+Kylberg,4480,1.323,0.715,0.0,0.03,0.4,
+Leather,3600,1.343,0.934,0.035,0.036,0.279,1.0

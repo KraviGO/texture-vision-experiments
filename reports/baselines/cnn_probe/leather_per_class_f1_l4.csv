@@ -1,0 +1,6 @@
+variant,folding_marks,grain_off,growth_marks,loose_grains,non_defective,pinhole
+gray,0.832,0.724,0.905,0.893,0.846,0.789
+gray_norm,0.817,0.667,0.912,0.832,0.868,0.741
+rgb,0.917,0.843,0.939,0.937,0.951,0.851
+rgb_chnorm,0.858,0.688,0.948,0.854,0.927,0.758
+rgb_gw,0.864,0.767,0.926,0.941,0.925,0.751

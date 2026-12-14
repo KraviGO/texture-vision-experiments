@@ -1,0 +1,12 @@
+numpy
+pandas
+matplotlib
+seaborn
+pillow
+scipy
+scikit-learn
+opencv-python-headless
+jupyterlab
+nbformat
+nbclient
+ipykernel

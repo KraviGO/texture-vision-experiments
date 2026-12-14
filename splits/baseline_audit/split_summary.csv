@@ -1,0 +1,5 @@
+dataset,train,val,test,classes,excluded,unique_md5_kept
+DTD,1880,1838,1840,47,82,5550
+KTH-TIPS2-b,2376,1188,1188,11,0,4752
+Kylberg,2240,1120,1120,28,0,4480
+Leather,2160,720,720,6,0,3054

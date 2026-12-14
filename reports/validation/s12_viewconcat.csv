@@ -1,0 +1,49 @@
+bb,ds,spec,combo,acc
+dinov3_sp16,DTD,all:cls+mean+std+cov,c,79.3475866317749
+dinov3_sp16,DTD,all:cls+mean+std+cov,q,80.77040910720825
+dinov3_sp16,DTD,all:cls+mean+std+cov,c+q avg,81.09561145305634
+dinov3_sp16,DTD,all:cls+mean+std+cov,c(+)q concat,81.47819221019745
+dinov3_sp16,FMD,all:cls+mean+std+cov,c,90.89999794960022
+dinov3_sp16,FMD,all:cls+mean+std+cov,q,91.39999806880951
+dinov3_sp16,FMD,all:cls+mean+std+cov,c+q avg,91.69999837875366
+dinov3_sp16,FMD,all:cls+mean+std+cov,c(+)q concat,91.69999837875366
+dinov3_sp16,KTH-TIPS2-b,all:cls+mean+std+cov,c,92.12962687015533
+dinov3_sp16,KTH-TIPS2-b,all:cls+mean+std+cov,q,90.23568779230118
+dinov3_sp16,KTH-TIPS2-b,all:cls+mean+std+cov,c+q avg,91.72979593276978
+dinov3_sp16,KTH-TIPS2-b,all:cls+mean+std+cov,c(+)q concat,91.58248901367188
+dinov3_sp16,Leather,all:cls+mean+std+cov,c,92.72222518920898
+dinov3_sp16,Leather,all:cls+mean+std+cov,q,93.22222471237183
+dinov3_sp16,Leather,all:cls+mean+std+cov,c+q avg,93.69444727897644
+dinov3_sp16,Leather,all:cls+mean+std+cov,c(+)q concat,94.72222566604614
+dinov3_sp16,MINC-2500,all:cls+mean+std+cov,c,67.96521544456482
+dinov3_sp16,MINC-2500,all:cls+mean+std+cov,q,71.06086611747742
+dinov3_sp16,MINC-2500,all:cls+mean+std+cov,c+q avg,68.62608790397644
+dinov3_sp16,MINC-2500,all:cls+mean+std+cov,c(+)q concat,71.33913040161133
+dinov3_sp16,GTOS-Mobile,all:cls+mean+std+cov,c,90.45000672340393
+dinov3_sp16,GTOS-Mobile,all:cls+mean+std+cov,q,90.30000567436218
+dinov3_sp16,GTOS-Mobile,all:cls+mean+std+cov,c+q avg,91.45000576972961
+dinov3_sp16,GTOS-Mobile,all:cls+mean+std+cov,c(+)q concat,91.80000424385071
+eupe_cnxt,DTD,all:cls+mean+std+cov,c,79.47079181671143
+eupe_cnxt,DTD,all:cls+mean+std+cov,q,80.74903786182404
+eupe_cnxt,DTD,all:cls+mean+std+cov,c+q avg,81.13241910934448
+eupe_cnxt,DTD,all:cls+mean+std+cov,c(+)q concat,81.0250049829483
+eupe_cnxt,FMD,all:cls+mean+std+cov,c,91.8999993801117
+eupe_cnxt,FMD,all:cls+mean+std+cov,q,91.29999816417694
+eupe_cnxt,FMD,all:cls+mean+std+cov,c+q avg,92.9999989271164
+eupe_cnxt,FMD,all:cls+mean+std+cov,c(+)q concat,93.5999995470047
+eupe_cnxt,KTH-TIPS2-b,all:cls+mean+std+cov,c,90.38299471139908
+eupe_cnxt,KTH-TIPS2-b,all:cls+mean+std+cov,q,87.18433976173401
+eupe_cnxt,KTH-TIPS2-b,all:cls+mean+std+cov,c+q avg,89.66750502586365
+eupe_cnxt,KTH-TIPS2-b,all:cls+mean+std+cov,c(+)q concat,89.05723690986633
+eupe_cnxt,Leather,all:cls+mean+std+cov,c,92.44444608688354
+eupe_cnxt,Leather,all:cls+mean+std+cov,q,91.47222399711609
+eupe_cnxt,Leather,all:cls+mean+std+cov,c+q avg,92.66666889190674
+eupe_cnxt,Leather,all:cls+mean+std+cov,c(+)q concat,93.83333563804626
+eupe_cnxt,MINC-2500,all:cls+mean+std+cov,c,71.44347429275513
+eupe_cnxt,MINC-2500,all:cls+mean+std+cov,q,71.51303887367249
+eupe_cnxt,MINC-2500,all:cls+mean+std+cov,c+q avg,70.50434350967407
+eupe_cnxt,MINC-2500,all:cls+mean+std+cov,c(+)q concat,74.67826008796692
+eupe_cnxt,GTOS-Mobile,all:cls+mean+std+cov,c,89.3000066280365
+eupe_cnxt,GTOS-Mobile,all:cls+mean+std+cov,q,88.90000581741333
+eupe_cnxt,GTOS-Mobile,all:cls+mean+std+cov,c+q avg,89.40000534057617
+eupe_cnxt,GTOS-Mobile,all:cls+mean+std+cov,c(+)q concat,89.25000429153442

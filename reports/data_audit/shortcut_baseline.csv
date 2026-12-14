@@ -1,0 +1,5 @@
+dataset,n,classes,chance,acc_random_cv,acc_grouped_cv
+Kylberg,1484,28,0.036,0.64,0.622
+KTH-TIPS2-b,1496,11,0.091,0.449,0.362
+DTD,1457,47,0.021,0.078,
+Leather,1500,6,0.167,0.465,0.454

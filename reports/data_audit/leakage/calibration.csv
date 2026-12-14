@@ -1,0 +1,25 @@
+dataset,perturbation,median,p99
+DTD,jpeg q60,0.022,0.141
+DTD,jpeg q85,0.008,0.065
+DTD,noise s=3,0.018,0.113
+DTD,gain x1.2 +10,0.061,1.059
+DTD,flip+rot90,0.001,0.001
+DTD,shift 3px (not detected),0.462,1.007
+KTH-TIPS2-b,jpeg q60,0.086,0.35
+KTH-TIPS2-b,jpeg q85,0.037,0.151
+KTH-TIPS2-b,noise s=3,0.066,0.265
+KTH-TIPS2-b,gain x1.2 +10,0.002,0.147
+KTH-TIPS2-b,flip+rot90,0.001,0.001
+KTH-TIPS2-b,shift 3px (not detected),0.945,1.395
+Kylberg,jpeg q60,0.012,0.023
+Kylberg,jpeg q85,0.005,0.01
+Kylberg,noise s=3,0.01,0.019
+Kylberg,gain x1.2 +10,0.037,0.132
+Kylberg,flip+rot90,0.0,0.001
+Kylberg,shift 3px (not detected),0.377,0.571
+Leather,jpeg q60,0.314,0.44
+Leather,jpeg q85,0.133,0.259
+Leather,noise s=3,0.334,0.739
+Leather,gain x1.2 +10,0.001,0.283
+Leather,flip+rot90,0.002,0.003
+Leather,shift 3px (not detected),1.027,1.341

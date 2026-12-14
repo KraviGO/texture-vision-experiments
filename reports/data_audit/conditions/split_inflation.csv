@@ -1,0 +1,7 @@
+dataset,model,naive_random_cv,group_cv,inflation_pp
+Kylberg,LBP+GLCM LR,0.996,0.989,0.781
+Kylberg,ResNet-50 l4 probe,0.999,0.998,0.156
+KTH-TIPS2-b,LBP+GLCM LR,0.881,0.697,18.434
+KTH-TIPS2-b,ResNet-50 l4 probe,0.996,0.845,15.109
+Leather,LBP+GLCM LR,0.733,0.722,1.111
+Leather,ResNet-50 l4 probe,0.92,0.906,1.444
