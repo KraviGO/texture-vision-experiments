@@ -16,10 +16,17 @@ python3 -m venv .venv-reader
 
 В браузере откройте `sections/<тема>/study.ipynb`. В Windows PowerShell используйте `py -3 -m venv .venv-reader` и `.\.venv-reader\Scripts\python.exe` для двух следующих команд.
 
-Для полного разведочного анализа используйте эту команду. Режим `EDA_OFFLINE=1` читает готовые таблицы и рисунки и не записывает новые результаты в `reports/`.
+Для чтения полного разведочного анализа запустите ноутбук в режиме `EDA_OFFLINE=1`. Он использует готовые таблицы и рисунки даже при наличии датасетов рядом с кодом. Сохранённые результаты в `reports/` остаются прежними.
 
 ```bash
-./.venv-reader/bin/python -m jupyter lab sections/01_data/reference/01_eda_textures.ipynb
+EDA_OFFLINE=1 ./.venv-reader/bin/python -m jupyter lab sections/01_data/reference/01_eda_textures.ipynb
+```
+
+В Windows PowerShell:
+
+```powershell
+$env:EDA_OFFLINE = "1"
+.\.venv-reader\Scripts\python.exe -m jupyter lab sections/01_data/reference/01_eda_textures.ipynb
 ```
 
 В публичной копии EDA автоматически читает готовые таблицы. Команда пересборки тематических ноутбуков приведена в [руководстве для автора](book/contributing.md). Для обучения и извлечения эмбеддингов подготовьте исходные датасеты и полное окружение из `requirements.txt`.
