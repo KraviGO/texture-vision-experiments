@@ -6,8 +6,7 @@ __pycache__/
 .DS_Store
 /data/*
 !/data/README.md
-/checkpoints/pretrained/
-/checkpoints/baseline_finetune/
+/checkpoints/*/
 /logs/*
 !/logs/README.md
 *.bak
@@ -29,3 +28,7 @@ __pycache__/
 /reports/**/predictions.csv
 /artifacts/images/
 /artifacts/features/
+/reports/data_audit/figures/03_examples_*.png
+/reports/data_audit/figures/11_pyafbf_examples.png
+/reports/data_audit/offline/pyafbf_*.csv
+/sections/01_data/reference/*.executed.ipynb

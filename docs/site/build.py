@@ -64,7 +64,7 @@ DOCS = [Path("docs/run.md"), *[Path("docs/reference") / name for name in
 SOURCE_DIRS = ["sections", "shared"]
 CSV_DIRS = ["reports/validation", "reports/final_test", "reports/final_test/analysis",
             "reports/baselines/comparison", "reports/baselines/confidence_intervals",
-            "reports/data_audit/conditions", "reports/data_audit/shortcut", "reports/data_audit/offline"]
+            "reports/data_audit/conditions", "reports/data_audit/shortcut"]
 DIRECTORY_TITLES = {
     Path("reports/data_audit/offline"): "Таблицы для офлайн-анализа",
     Path("reports/data_audit/shortcut"): "Проверки побочных признаков",
@@ -146,9 +146,10 @@ def refresh(root):
         Path("runs/e1_screen/metrics.jsonl"), Path("RELEASE_NOTES.md")]
     for directory in SOURCE_DIRS:
         items += [p.relative_to(root) for p in sorted((root / directory).rglob("*"))
-                  if p.is_file() and not p.is_symlink() and p.suffix in SOURCE_SUFFIXES - {".ipynb"}]
+                  if p.is_file() and not p.is_symlink() and p.suffix in SOURCE_SUFFIXES - {".ipynb", ".log"}]
     for directory in CSV_DIRS:
         items += [p.relative_to(root) for p in sorted((root / directory).glob("*.csv")) if p.is_file()]
+    items += [p.relative_to(root) for p in (root / "reports/data_audit/offline").glob("meta_*.csv")]
     for item in items:
         copy_item(root, item)
     graph = markdown_graph(root)
@@ -161,6 +162,8 @@ def markdown_graph(root):
     sources = {}
     for folder, directories, filenames in os.walk(root):
         relative = Path(folder).relative_to(root)
+        if relative == Path("data"):
+            directories.clear()
         directories[:] = [name for name in directories if not name.startswith(".")
                           and name not in {"__pycache__", "node_modules"}
                           and relative / name not in {snapshot_prefix, Path("docs/site/dist"), Path("backups")}]
