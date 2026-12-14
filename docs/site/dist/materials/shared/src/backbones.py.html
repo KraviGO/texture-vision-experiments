@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ru" data-root="../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>backbones.py · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../ui/site.css">
+  <script defer src="../../../ui/search-index.js"></script>
+  <script defer src="../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../../reports/README.html">Результаты экспериментов</a>
+        <a href="../../docs/reference/README.html">Справочники</a>
+        <a href="../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../../reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../sections/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../README.html">Общий код</a><span aria-hidden="true">/</span><a href="index.html">Анализ изображений и базовые методы</a></nav><h1 class="page-title">backbones.py</h1><p class="material-path"><code>shared/src/backbones.py</code><a download href="../../../downloads/shared/src/backbones.py">Скачать файл</a></p><article class="prose"><pre><code>&quot;&quot;&quot;Backbone registry (ImageNet / LVD-142M pretrained, local weights in checkpoints/pretrained/).
+
+frozen:  features(x) -&gt; (final, multi): `final` = global-average-pooled last stage (ViT: CLS + mean patch token of the last block),
+         `multi` = concatenation of the pooled last three stage outputs (ViT: CLS + mean patch of the last 4 blocks).
+finetune: model with a new classification head (torchvision CNNs only).
+&quot;&quot;&quot;
+from pathlib import Path
+
+import timm
+import torch
+from safetensors.torch import load_file
+from torchvision.models import efficientnet_b0, mobilenet_v3_large, resnet18, resnet50
+
+W = Path(__file__).resolve().parents[2] / &quot;checkpoints&quot; / &quot;pretrained&quot;
+TV = {&quot;resnet18&quot;: (resnet18, &quot;resnet18-f37072fd.pth&quot;), &quot;resnet50&quot;: (resnet50, &quot;resnet50-11ad3fa6.pth&quot;),
+      &quot;mobilenet_v3_large&quot;: (mobilenet_v3_large, &quot;mobilenet_v3_large-8738ca79.pth&quot;),
+      &quot;efficientnet_b0&quot;: (efficientnet_b0, &quot;efficientnet_b0_rwightman-7f5810bc.pth&quot;)}
+DINO = {&quot;dinov2_s14&quot;: (&quot;vit_small_patch14_dinov2.lvd142m&quot;, &quot;dinov2_vit_small_patch14.safetensors&quot;),
+        &quot;dinov2_b14&quot;: (&quot;vit_base_patch14_dinov2.lvd142m&quot;, &quot;dinov2_vit_base_patch14.safetensors&quot;)}
+STAGE_END = {&quot;mobilenet_v3_large&quot;: (6, 12, 16), &quot;efficientnet_b0&quot;: (3, 5, 8)}   # indices in net.features: strides 8, 16, 32
+ALL = list(TV) + list(DINO)
+
+
+def load(name):
+    if name in TV:
+        ctor, f = TV[name]
+        net = ctor()
+        net.load_state_dict(torch.load(W / f, map_location=&quot;cpu&quot;))
+        return net.eval()
+    arch, f = DINO[name]
+    net = timm.create_model(arch, pretrained=True, img_size=224, num_classes=0, pretrained_cfg_overlay=dict(file=str(W / f)))
+    return net.eval()
+
+
+def n_params(net):
+    return sum(p.numel() for p in net.parameters()) / 1e6
+
+
+def feature_fn(name, net):
+    if name.startswith(&quot;resnet&quot;):
+        def f(x):
+            h = net.maxpool(net.relu(net.bn1(net.conv1(x))))
+            f2 = net.layer2(net.layer1(h)); f3 = net.layer3(f2); f4 = net.layer4(f3)
+            g = [t.mean((2, 3)) for t in (f2, f3, f4)]
+            return g[2], torch.cat(g, 1)
+        return f
+    if name in STAGE_END:
+        idx = STAGE_END[name]
+        def f(x):
+            outs, h = [], x
+            for i, m in enumerate(net.features):
+                h = m(h)
+                if i in idx:
+                    outs.append(h.mean((2, 3)))
+            return outs[-1], torch.cat(outs, 1)
+        return f
+    def f(x):  # DINOv2 (timm ViT, no register tokens)
+        last = net.forward_features(x)                                    # B x (1+N) x D, final-norm applied
+        final = torch.cat([last[:, 0], last[:, 1:].mean(1)], 1)
+        inter = net.forward_intermediates(x, indices=4, return_prefix_tokens=True, norm=True, intermediates_only=True)
+        multi = torch.cat([torch.cat([pre[:, 0], sp.mean((2, 3))], 1) for sp, pre in inter], 1)
+        return final, multi
+    return f
+
+
+def finetune_model(name, n_classes):
+    net = load(name)
+    if name.startswith(&quot;resnet&quot;):
+        net.fc = torch.nn.Linear(net.fc.in_features, n_classes)
+    elif name == &quot;mobilenet_v3_large&quot;:
+        net.classifier[3] = torch.nn.Linear(net.classifier[3].in_features, n_classes)
+    elif name == &quot;efficientnet_b0&quot;:
+        net.classifier[1] = torch.nn.Linear(net.classifier[1].in_features, n_classes)
+    else:
+        raise ValueError(name)
+    return net
+</code></pre></article>
+      <footer class="footer"><a href="../../../index.html">Атлас текстур</a><a href="../../../project.html">Документация проекта</a></footer>
+    </main>
+    
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

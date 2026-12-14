@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="ru" data-root="../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>models.py · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../ui/site.css">
+  <script defer src="../../../ui/search-index.js"></script>
+  <script defer src="../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../../reports/README.html">Результаты экспериментов</a>
+        <a href="../../docs/reference/README.html">Справочники</a>
+        <a href="../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../../reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../sections/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../README.html">Общий код</a><span aria-hidden="true">/</span><a href="index.html">Обучение и извлечение признаков</a></nav><h1 class="page-title">models.py</h1><p class="material-path"><code>shared/lt/models.py</code><a download href="../../../downloads/shared/lt/models.py">Скачать файл</a></p><article class="prose"><pre><code>&quot;&quot;&quot;Lightweight backbones (timm) exposing multi-level feature maps, texture heads, LoRA.
+
+Backbone.forward(x) -&gt; (maps, cls): maps = list of B x C x H x W (last 3 CNN stages at strides 8/16/32, or last 4 ViT blocks), cls = list of B x C (ViT only).
+Heads: &#x27;mean&#x27; = GAP of every level (+CLS) -&gt; linear (the &quot;multi&quot; baseline); &#x27;cov&#x27; = learnable 2nd-order pooling (H1).
+&quot;&quot;&quot;
+import math
+
+import timm
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from .checkpoints import PRETRAINED
+
+# name -&gt; (timm model, pretrained tag / local file, family)
+ZOO = {
+    &quot;mobilenetv3_l&quot;: (&quot;mobilenetv3_large_100.ra_in1k&quot;, None, &quot;cnn&quot;),
+    &quot;efficientnet_b0&quot;: (&quot;efficientnet_b0.ra_in1k&quot;, None, &quot;cnn&quot;),
+    &quot;mobilenetv4_m&quot;: (&quot;mobilenetv4_conv_medium.e500_r256_in1k&quot;, None, &quot;cnn&quot;),
+    &quot;resnet18&quot;: (&quot;resnet18.tv_in1k&quot;, None, &quot;cnn&quot;),
+    &quot;resnet50&quot;: (&quot;resnet50.tv_in1k&quot;, None, &quot;cnn&quot;),
+    &quot;convnext_nano&quot;: (&quot;convnext_nano.in12k_ft_in1k&quot;, None, &quot;cnn&quot;),
+    &quot;repvit_m1_1&quot;: (&quot;repvit_m1_1.dist_450e_in1k&quot;, None, &quot;cnn&quot;),
+    &quot;dinov2_s14&quot;: (&quot;vit_small_patch14_dinov2.lvd142m&quot;, &quot;dinov2_vit_small_patch14.safetensors&quot;, &quot;vit&quot;),
+    &quot;dinov2_b14&quot;: (&quot;vit_base_patch14_dinov2.lvd142m&quot;, &quot;dinov2_vit_base_patch14.safetensors&quot;, &quot;vit&quot;),
+    # Frozen feature comparison (docs/reference/research-log.md section 14): strongest light backbones of the frozen-feature bench
+    &quot;dinov3_s16&quot;: (&quot;vit_small_patch16_dinov3.lvd1689m&quot;, None, &quot;vit&quot;), &quot;dinov3_sp16&quot;: (&quot;vit_small_plus_patch16_dinov3.lvd1689m&quot;, None, &quot;vit&quot;),
+    &quot;eupe_s16&quot;: (&quot;vit_small_patch16_dinov3_qkvb.eupe_lvd1689m&quot;, None, &quot;vit&quot;),
+    &quot;dinov3_cnxt&quot;: (&quot;convnext_tiny.dinov3_lvd1689m&quot;, None, &quot;cnn&quot;), &quot;eupe_cnxt&quot;: (&quot;convnext_tiny.eupe_lvd1689m&quot;, None, &quot;cnn&quot;),
+}
+
+
+class Backbone(nn.Module):
+    def __init__(self, name):
+        super().__init__()
+        arch, local, fam = ZOO[name]
+        self.name, self.fam = name, fam
+        if fam == &quot;vit&quot;:
+            self.net = timm.create_model(arch, pretrained=True, num_classes=0, dynamic_img_size=True,
+                                         **(dict(pretrained_cfg_overlay=dict(file=str(PRETRAINED / local))) if local else {}))
+            self.dims = [self.net.embed_dim] * 4
+            self.n_blocks = len(self.net.blocks)
+        else:
+            m = timm.create_model(arch, pretrained=True, features_only=True)
+            red = m.feature_info.reduction()
+            self.sel = [i for i, r in enumerate(red) if r in (8, 16, 32)][-3:]
+            self.net = m
+            self.dims = [m.feature_info.channels()[i] for i in self.sel]
+
+    def forward(self, x):
+        if self.fam == &quot;vit&quot;:
+            out = self.net.forward_intermediates(x, indices=4, return_prefix_tokens=True, norm=True, intermediates_only=True, output_fmt=&quot;NCHW&quot;)
+            return [o[0] for o in out], [o[1][:, 0] for o in out]
+        fs = self.net(x)
+        return [fs[i] for i in self.sel], []
+
+
+def n_params(m, trainable=False):
+    return sum(p.numel() for p in m.parameters() if (p.requires_grad or not trainable)) / 1e6
+
+
+class MeanHead(nn.Module):
+    def __init__(self, dims, fam, n_classes, drop=0.0):
+        super().__init__()
+        self.fam = fam
+        d = sum(dims) * (2 if fam == &quot;vit&quot; else 1)
+        self.norm = nn.BatchNorm1d(d, affine=False)   # replaces StandardScaler of the baseline probe
+        self.drop = nn.Dropout(drop); self.fc = nn.Linear(d, n_classes)
+
+    def forward(self, maps, cls):
+        f = [m.mean((2, 3)) for m in maps]
+        if self.fam == &quot;vit&quot;:
+            f = [t for pair in zip(cls, f) for t in pair]
+        return self.fc(self.drop(self.norm(torch.cat(f, 1).float())))
+
+
+def isqrt_cov(X, iters=5):
+    &quot;&quot;&quot;X: B x C x N -&gt; sqrt of the covariance (Newton-Schulz, iSQRT-COV), B x C x C, fp32.&quot;&quot;&quot;
+    B, C, N = X.shape
+    X = X - X.mean(2, keepdim=True)
+    A = X @ X.transpose(1, 2) / max(N - 1, 1)
+    tr = A.diagonal(dim1=1, dim2=2).sum(-1).clamp_min(1e-6)
+    Y = A / tr[:, None, None]
+    I = torch.eye(C, device=X.device, dtype=X.dtype).expand(B, C, C)
+    Z = I
+    for _ in range(iters):
+        T = 0.5 * (3 * I - Z @ Y)
+        Y, Z = Y @ T, T @ Z
+    return Y * tr.sqrt()[:, None, None]
+
+
+class CovHead(nn.Module):
+    &quot;&quot;&quot;H1: per level 1x1 projection to d, second-order (iSQRT covariance) + first-order (mean, CLS) pooling, one linear classifier.&quot;&quot;&quot;
+
+    def __init__(self, dims, fam, n_classes, d=48, drop=0.0, first_order=True, norm=&quot;bn&quot;, order=&quot;cov&quot;):
+        super().__init__()
+        self.fam, self.d, self.first, self.order = fam, d, first_order, order   # order: cov = second-order (default), mean / diag = control heads with the same projection but no covariance
+        self.proj = nn.ModuleList([nn.Sequential(nn.Conv2d(c, d, 1, bias=False), nn.BatchNorm2d(d)) for c in dims])
+        iu = torch.triu_indices(d, d)
+        self.register_buffer(&quot;iu0&quot;, iu[0], persistent=False); self.register_buffer(&quot;iu1&quot;, iu[1], persistent=False)
+        n2 = len(dims) * {&quot;cov&quot;: d * (d + 1) // 2, &quot;mean&quot;: d, &quot;diag&quot;: 2 * d}[order]
+        n1 = (sum(dims) * (2 if fam == &quot;vit&quot; else 1)) if first_order else 0
+        mk = (lambda n: nn.BatchNorm1d(n, affine=False)) if norm == &quot;bn&quot; else (lambda n: nn.LayerNorm(n, elementwise_affine=False))
+        self.norm2 = mk(n2); self.norm1 = mk(n1) if n1 else None
+        self.drop = nn.Dropout(drop); self.fc = nn.Linear(n1 + n2, n_classes)
+
+    def forward(self, maps, cls):
+        f2 = []
+        for m, p in zip(maps, self.proj):
+            z = p(m).flatten(2).float()
+            if self.order == &quot;cov&quot;:
+                with torch.autocast(&quot;cuda&quot;, enabled=False):
+                    S = isqrt_cov(z)
+                f2.append(S[:, self.iu0, self.iu1])
+            elif self.order == &quot;mean&quot;: f2.append(z.mean(2))
+            else: f2.append(torch.cat([z.mean(2), z.std(2)], 1))
+        z = self.norm2(torch.cat(f2, 1))
+        if self.first:
+            f1 = [m.mean((2, 3)) for m in maps]
+            if self.fam == &quot;vit&quot;:
+                f1 = [t for pair in zip(cls, f1) for t in pair]
+            z = torch.cat([self.norm1(torch.cat(f1, 1).float()), z], 1)
+        return self.fc(self.drop(z))
+
+
+HEADS = {&quot;mean&quot;: MeanHead, &quot;cov&quot;: CovHead}
+
+
+def make_head(spec, dims, fam, n_classes, cov_d=48, drop=0.0):
+    &quot;&quot;&quot;spec = &#x27;mean&#x27; | &#x27;cov&#x27; | &#x27;cov-d24-p0.5-nln-f0&#x27; (d = projection dim, p = dropout, nln = LayerNorm instead of BatchNorm, f0 = no first-order part, o1 / od = control heads: mean / mean+std of the projection instead of the covariance).&quot;&quot;&quot;
+    name, *kv = spec.split(&quot;-&quot;); kw = {}
+    if name == &quot;cov&quot;:
+        kw = dict(d=cov_d, drop=drop)
+        for t in kv:
+            if t.startswith(&quot;d&quot;): kw[&quot;d&quot;] = int(t[1:])
+            elif t.startswith(&quot;p&quot;): kw[&quot;drop&quot;] = float(t[1:])
+            elif t == &quot;nln&quot;: kw[&quot;norm&quot;] = &quot;ln&quot;
+            elif t == &quot;f0&quot;: kw[&quot;first_order&quot;] = False
+            elif t == &quot;o1&quot;: kw[&quot;order&quot;] = &quot;mean&quot;   # control: projection + normalisation, no covariance
+            elif t == &quot;od&quot;: kw[&quot;order&quot;] = &quot;diag&quot;   # control: per-channel mean and std of the projected maps
+    else:
+        kw = dict(drop=drop)
+        for t in kv:
+            if t.startswith(&quot;p&quot;): kw[&quot;drop&quot;] = float(t[1:])
+    return HEADS[name](dims, fam, n_classes, **kw)
+
+
+class Net(nn.Module):
+    &quot;&quot;&quot;backbone + one or several heads sharing it (several heads = several independent classifiers trained on the same batches).&quot;&quot;&quot;
+
+    def __init__(self, backbone, heads, n_classes, cov_d=48, drop=0.0):
+        super().__init__()
+        self.bb = Backbone(backbone)
+        self.heads = nn.ModuleList([make_head(h, self.bb.dims, self.bb.fam, n_classes, cov_d, drop) for h in heads])
+
+    def forward(self, x):
+        maps, cls = self.bb(x)
+        return [h(maps, cls) for h in self.heads]
+
+
+# ---------------------------------------------------------------------------- LoRA (ViT)
+class LoRALinear(nn.Module):
+    def __init__(self, base: nn.Linear, r=8, alpha=16):
+        super().__init__()
+        self.base, self.r, self.scale = base, r, alpha / r
+        self.A = nn.Parameter(torch.randn(r, base.in_features) / math.sqrt(base.in_features))
+        self.B = nn.Parameter(torch.zeros(base.out_features, r))
+
+    def forward(self, x):
+        return self.base(x) + (x @ self.A.t() @ self.B.t()) * self.scale
+
+
+def add_lora(bb: Backbone, r=8, last=None):
+    &quot;&quot;&quot;LoRA on qkv + proj of the last `last` blocks (all if None); base weights frozen by the caller.&quot;&quot;&quot;
+    blocks = bb.net.blocks
+    for blk in (blocks if last is None else blocks[-last:]):
+        blk.attn.qkv = LoRALinear(blk.attn.qkv, r, 2 * r)
+        blk.attn.proj = LoRALinear(blk.attn.proj, r, 2 * r)
+    return bb
+</code></pre></article>
+      <footer class="footer"><a href="../../../index.html">Атлас текстур</a><a href="../../../project.html">Документация проекта</a></footer>
+    </main>
+    
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="ru" data-root="../../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>eda_source.py · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../../ui/site.css">
+  <script defer src="../../../../ui/search-index.js"></script>
+  <script defer src="../../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../../../reports/README.html">Результаты экспериментов</a>
+        <a href="../../../docs/reference/README.html">Справочники</a>
+        <a href="../../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../../../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../../../reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../README.html" aria-current="location"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../../../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../../README.html">Тематические разделы</a><span aria-hidden="true">/</span><a href="../README.html">Данные и разбиения</a></nav><h1 class="page-title">eda_source.py</h1><p class="material-path"><code>sections/01_data/reference/eda_source.py</code><a download href="../../../../downloads/sections/01_data/reference/eda_source.py">Скачать файл</a></p><article class="prose"><pre><code># %% [markdown]
+# # EDA: Kylberg, KTH-TIPS2-b, DTD, Leather (+ PyAFBF отдельно)
+# Цель: понять состав, баланс, условия съёмки и статистики трёх датасетов текстур
+# до обучения моделей (группы для разбиений без утечек, различия датасетов по яркости/контрасту/резкости).
+# Данные скачиваются `sections/01_data/scripts/download_data.py` (Leather и PyAFBF добавлены вручную с Kaggle).
+# Текущая задача — **классификация**: Kylberg, KTH-TIPS2-b, DTD, Leather участвуют во всех классовых разделах.
+# PyAFBF (синтетика, непрерывные метки, классов нет) — отдельный раздел для будущей регрессии, в классовые сравнения не входит.
+
+# %%
+import os, sys, warnings
+from pathlib import Path
+import numpy as np, pandas as pd
+import matplotlib.pyplot as plt, seaborn as sns
+from IPython.display import Image as ShowImage, display
+warnings.filterwarnings(&quot;ignore&quot;)
+ROOT = next(p for p in (Path.cwd(), *Path.cwd().parents) if (p / &quot;requirements.txt&quot;).is_file() and (p / &quot;sections&quot;).is_dir())
+sys.path.insert(0, str(ROOT / &quot;shared&quot; / &quot;src&quot;))
+import eda_utils as eu
+
+DATA, REP, FIG = ROOT / &quot;data&quot;, ROOT / &quot;reports&quot; / &quot;data_audit&quot;, ROOT / &quot;reports&quot; / &quot;data_audit&quot; / &quot;figures&quot;
+OFF = REP / &quot;offline&quot;   # метаданные и статистики, сохранённые `sections/01_data/scripts/make_offline_cache.py`
+# Режим БЕЗ датасетов: включается сам, если папки data/ нет (или принудительно: EDA_OFFLINE=1). Вместо чтения картинок берутся
+# уже посчитанные значения (reports/data_audit/offline/*.csv, reports/data_audit/image_stats_all.csv, рисунки reports/data_audit/figures), файлы в reports не перезаписываются.
+OFFLINE = os.environ.get(&quot;EDA_OFFLINE&quot;) == &quot;1&quot; or not any((DATA / n).exists() for n in (&quot;archive&quot;, &quot;kylberg&quot;, &quot;KTH-TIPS2-b&quot;, &quot;dtd&quot;, &quot;leather&quot;))
+print(&quot;Режим:&quot;, &quot;OFFLINE (посчитанные значения, датасеты не нужны)&quot; if OFFLINE else &quot;ONLINE (считаем по картинкам из data/)&quot;)
+if not OFFLINE: FIG.mkdir(parents=True, exist_ok=True)
+N_STATS = 1500          # макс. число изображений на датасет для тяжёлых статистик
+STAT_SIZE = (200, 200)  # единый размер для сравнимости резкости/энтропии
+SEED = 0
+rng = np.random.default_rng(SEED)
+sns.set_theme(style=&quot;whitegrid&quot;, context=&quot;notebook&quot;)
+plt.rcParams[&quot;figure.dpi&quot;] = 100
+
+def savefig(name):
+    plt.tight_layout()
+    if not OFFLINE: plt.savefig(FIG / f&quot;{name}.png&quot;, dpi=130, bbox_inches=&quot;tight&quot;)
+    plt.show()
+
+def show_saved(name):
+    &quot;&quot;&quot;Рисунок, построенный по картинкам (в режиме OFFLINE берём готовый файл из reports/data_audit/figures).&quot;&quot;&quot;
+    path = FIG / f&quot;{name}.png&quot;
+    if path.is_file():
+        display(ShowImage(filename=str(path)))
+    else:
+        print(f&quot;Рисунок {name} доступен после прогона с исходными изображениями.&quot;)
+
+# %% [markdown]
+# ## 1. Загрузка метаданных (по именам файлов / структуре папок)
+
+# %%
+def first_existing(*names):
+    &quot;&quot;&quot;Папки после скачивания могут называться по-разному (Kaggle: archive/, KTH_TIPS/).&quot;&quot;&quot;
+    for n in names:
+        if (DATA / n).exists() and any((DATA / n).rglob(&quot;*.*&quot;)):
+            return DATA / n
+    return DATA / names[0]
+
+if OFFLINE:
+    KTH_NAME = &quot;KTH-TIPS2-b&quot;
+    meta = {k: pd.read_csv(OFF / f&quot;meta_{k}.csv&quot;) for k in (&quot;Kylberg&quot;, KTH_NAME, &quot;DTD&quot;, &quot;Leather&quot;) if (OFF / f&quot;meta_{k}.csv&quot;).exists()}
+    assert meta, &quot;Нет ни данных, ни reports/data_audit/offline/: возьмите архив целиком или запустите sections/01_data/scripts/make_offline_cache.py там, где есть data/&quot;
+else:
+    KYL_DIR = first_existing(&quot;kylberg&quot;, &quot;archive&quot;)
+    KTH_DIR = first_existing(&quot;KTH-TIPS2-b&quot;, &quot;kth_tips2b&quot;, &quot;KTH_TIPS&quot;, &quot;kth_tips&quot;)  # KTH-TIPS2-b первым: в нём есть образцы
+    KTH_NAME = &quot;KTH-TIPS2-b&quot; if &quot;2&quot; in KTH_DIR.name else &quot;KTH-TIPS&quot;
+    print(&quot;Kylberg:&quot;, KYL_DIR.name, &quot;| KTH:&quot;, KTH_DIR.name)
+    meta = {
+        &quot;Kylberg&quot;: eu.kylberg_meta(KYL_DIR),
+        KTH_NAME: eu.kth_meta(KTH_DIR),
+        &quot;DTD&quot;: eu.dtd_meta(DATA / &quot;dtd&quot;),
+        &quot;Leather&quot;: eu.leather_meta(DATA / &quot;leather&quot;) if (DATA / &quot;leather&quot;).exists() else pd.DataFrame(),
+    }
+    meta = {k: v for k, v in meta.items() if len(v)}
+    assert meta, &quot;Нет данных: запустите python sections/01_data/scripts/download_data.py&quot;
+summary = pd.DataFrame({
+    k: dict(images=len(v), classes=v.cls.nunique(),
+            min_per_class=v.cls.value_counts().min(), max_per_class=v.cls.value_counts().max())
+    for k, v in meta.items()}).T
+summary
+
+# %% [markdown]
+# ## 2. Размеры, режимы, форматы файлов
+
+# %%
+size_rows = []
+for k, v in meta.items():
+    s = v.sample(min(len(v), 400), random_state=SEED)
+    if OFFLINE:   # размеры и режимы уже записаны в meta (sections/01_data/scripts/make_offline_cache.py)
+        size_rows += [dict(dataset=k, w=r.width, h=r.height, mode=r.mode) for r in s.itertuples()]
+        continue
+    from PIL import Image
+    for p in s.path:
+        with Image.open(p) as im:
+            size_rows.append(dict(dataset=k, w=im.size[0], h=im.size[1], mode=im.mode))
+sz = pd.DataFrame(size_rows)
+display(sz.groupby(&quot;dataset&quot;).agg(w_min=(&quot;w&quot;, &quot;min&quot;), w_max=(&quot;w&quot;, &quot;max&quot;), h_min=(&quot;h&quot;, &quot;min&quot;),
+                                   h_max=(&quot;h&quot;, &quot;max&quot;), modes=(&quot;mode&quot;, lambda x: dict(x.value_counts()))))
+fig, ax = plt.subplots(figsize=(6, 4))
+sns.scatterplot(data=sz.drop_duplicates([&quot;dataset&quot;, &quot;w&quot;, &quot;h&quot;]), x=&quot;w&quot;, y=&quot;h&quot;, hue=&quot;dataset&quot;, s=60, ax=ax)
+ax.set_title(&quot;Размеры изображений (уникальные пары w×h)&quot;); savefig(&quot;01_image_sizes&quot;)
+
+# %% [markdown]
+# ## 3. Баланс классов
+
+# %%
+fig, axes = plt.subplots(1, len(meta), figsize=(5.5 * len(meta), 5))
+axes = np.atleast_1d(axes)
+for ax, (k, v) in zip(axes, meta.items()):
+    vc = v.cls.value_counts().sort_values()
+    ax.barh(vc.index, vc.values, color=&quot;#4C78A8&quot;); ax.set_title(f&quot;{k}: {len(vc)} классов&quot;)
+    ax.tick_params(axis=&quot;y&quot;, labelsize=7); ax.set_xlabel(&quot;изображений&quot;)
+savefig(&quot;02_class_balance&quot;)
+
+# %% [markdown]
+# ## 4. Примеры изображений (по одному на класс)
+
+# %%
+def grid(df, name, n_cols=8, n_max=48, tile=(128, 128)):
+    cls = sorted(df.cls.unique())[:n_max]
+    n_rows = int(np.ceil(len(cls) / n_cols))
+    fig, axes = plt.subplots(n_rows, n_cols, figsize=(1.7 * n_cols, 1.85 * n_rows))
+    for a in np.ravel(axes): a.axis(&quot;off&quot;)
+    for a, c in zip(np.ravel(axes), cls):
+        r = df[df.cls == c].sample(1, random_state=SEED).iloc[0]
+        a.imshow(eu.load_gray(r.path, tile), cmap=&quot;gray&quot;, vmin=0, vmax=255)
+        a.set_title(c[:14], fontsize=7)
+    fig.suptitle(name, y=1.0); savefig(f&quot;03_examples_{name}&quot;)
+
+if OFFLINE:
+    print(&quot;Примеры исходных изображений доступны по ссылкам в паспорте датасетов.&quot;)
+else:
+    for k, v in meta.items():
+        grid(v, k.replace(&quot; &quot;, &quot;_&quot;))
+
+# %% [markdown]
+# ## 5. Статистики изображений
+# Считаем по стратифицированной подвыборке (≤ `N_STATS` на датасет), всё в градациях серого и на едином размере.
+# - `mean`, `std` — яркость и RMS-контраст; `contrast_rng` = p99 − p1
+# - `lap_var` — дисперсия лапласиана (резкость/«мелкозернистость»)
+# - `entropy` — энтропия гистограммы; `aniso` — анизотропия ориентации градиентов (0 — изотропно, 1 — одно направление)
+
+# %%
+if OFFLINE:   # те же статистики, что считал онлайн-прогон (≤ N_STATS на датасет): reports/data_audit/image_stats_all.csv
+    _all = pd.read_csv(REP / &quot;image_stats_all.csv&quot;)
+    _int = [&quot;patch&quot;, &quot;rot&quot;, &quot;scale&quot;, &quot;im&quot;, &quot;pose_group&quot;, &quot;illum_idx&quot;]
+    stats = {}
+    for k in meta:
+        d = _all[_all.dataset == k].dropna(axis=1, how=&quot;all&quot;).reset_index(drop=True)
+        stats[k] = d.astype({c: int for c in _int if c in d})
+else:
+    stats = {k: eu.compute_stats(v, n_max=N_STATS, seed=SEED, size=STAT_SIZE) for k, v in meta.items()}
+allst = pd.concat([d.assign(dataset=k) for k, d in stats.items()], ignore_index=True)
+cols = [&quot;mean&quot;, &quot;std&quot;, &quot;contrast_rng&quot;, &quot;entropy&quot;, &quot;lap_var&quot;, &quot;aniso&quot;]
+tbl = allst.groupby(&quot;dataset&quot;)[cols].agg([&quot;mean&quot;, &quot;std&quot;]).round(2)
+if not OFFLINE: tbl.to_csv(REP / &quot;stats_by_dataset.csv&quot;)
+tbl
+
+# %%
+fig, axes = plt.subplots(2, 3, figsize=(15, 7))
+for ax, c in zip(axes.ravel(), cols):
+    d = allst[c] if c != &quot;lap_var&quot; else np.log10(allst[c] + 1)
+    sns.kdeplot(data=allst.assign(v=d), x=&quot;v&quot;, hue=&quot;dataset&quot;, fill=True, common_norm=False, alpha=.25, ax=ax)
+    ax.set_xlabel(c if c != &quot;lap_var&quot; else &quot;log10(1+lap_var)&quot;)
+fig.suptitle(&quot;Распределения статистик изображений по датасетам&quot;); savefig(&quot;04_stats_kde&quot;)
+
+# %%
+fig, axes = plt.subplots(1, 3, figsize=(16, 4.5))
+for ax, (x, y) in zip(axes, [(&quot;mean&quot;, &quot;std&quot;), (&quot;mean&quot;, &quot;entropy&quot;), (&quot;std&quot;, &quot;aniso&quot;)]):
+    sns.scatterplot(data=allst, x=x, y=y, hue=&quot;dataset&quot;, s=12, alpha=.5, ax=ax)
+savefig(&quot;05_stats_scatter&quot;)
+
+# %% [markdown]
+# ### Средняя гистограмма яркости
+
+# %%
+if OFFLINE:   # нужны сами пиксели — берём готовый рисунок из онлайн-прогона
+    show_saved(&quot;06_mean_histograms&quot;)
+else:
+    fig, ax = plt.subplots(figsize=(8, 4))
+    for k, v in meta.items():
+        s = v.sample(min(len(v), 300), random_state=SEED)
+        h = np.zeros(256)
+        for p in s.path:
+            h += np.bincount(eu.load_gray(p, STAT_SIZE).ravel(), minlength=256)
+        ax.plot(h / h.sum(), label=k)
+    ax.set_xlabel(&quot;уровень серого&quot;); ax.set_ylabel(&quot;доля пикселей&quot;); ax.legend(); ax.set_title(&quot;Средняя гистограмма яркости&quot;)
+    savefig(&quot;06_mean_histograms&quot;)
+
+# %% [markdown]
+# ## 6. Какие классы различаются по низкоуровневым статистикам
+# Если классы почти полностью разделяются по яркости/контрасту, модель может учить их, а не структуру текстуры
+# (shortcut-риск из гипотезы работы). Оценка: 5-fold accuracy логистической регрессии только на 4 простых признаках
+# (`mean`, `std`, `contrast_rng`, `entropy`) против случайного уровня. `acc_random_cv` — обычный CV (возможна утечка через образец);
+# `acc_grouped_cv` — обучение на 3 образцах (KTH) / 3 исходных снимках (Kylberg), тест на 4-м; Leather — группы по md5; DTD — нет (NaN).
+
+# %%
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import GroupKFold, StratifiedKFold, cross_val_score
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+rows = []
+for k, d in stats.items():
+    X = d[[&quot;mean&quot;, &quot;std&quot;, &quot;contrast_rng&quot;, &quot;entropy&quot;]].values
+    y = d.cls.to_numpy()    # to_numpy: pandas&gt;=3 с pyarrow отдаёт Arrow-строки, которые sklearn не индексирует
+    clf = make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000))
+    acc_rand = cross_val_score(clf, X, y, cv=StratifiedKFold(5, shuffle=True, random_state=SEED)).mean()
+    # честный протокол: KTH/Kylberg — обучение на 3 образцах/исходных снимках (a–d), тест на 4-м;
+    # Leather — GroupKFold по md5 (точные дубликаты не попадают в train и test одновременно); DTD — обычный CV
+    g, n_f = None, 0
+    if &quot;fold_group&quot; in d and d.fold_group.nunique() &gt; 1:
+        g, n_f = d.fold_group.to_numpy(), min(4, d.fold_group.nunique())
+    elif &quot;group&quot; in d and 1 &lt; d.group.nunique() &lt; len(d):
+        g, n_f = d.group.to_numpy(), 5
+    acc_held = cross_val_score(clf, X, y, groups=g, cv=GroupKFold(n_f)).mean() if g is not None else np.nan
+    rows.append(dict(dataset=k, n=len(d), classes=d.cls.nunique(), chance=round(1 / d.cls.nunique(), 3),
+                     acc_random_cv=round(acc_rand, 3), acc_grouped_cv=round(acc_held, 3)))
+shortcut = pd.DataFrame(rows).set_index(&quot;dataset&quot;)
+if not OFFLINE: shortcut.to_csv(REP / &quot;shortcut_baseline.csv&quot;)
+shortcut
+
+# %% [markdown]
+# ## 7. Kylberg: исходное изображение (a–d), повороты, патчи
+
+# %%
+if &quot;Kylberg&quot; in meta:
+    ky = stats[&quot;Kylberg&quot;]
+    display(meta[&quot;Kylberg&quot;].groupby(&quot;src&quot;).size().rename(&quot;images per source image&quot;))
+    display(meta[&quot;Kylberg&quot;].rot.value_counts().sort_index().rename(&quot;images per rotation&quot;))
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
+    sns.boxplot(data=ky, x=&quot;src&quot;, y=&quot;mean&quot;, ax=axes[0]); axes[0].set_title(&quot;Яркость по исходному снимку (a–d)&quot;)
+    top = ky.cls.value_counts().index[:10]
+    sns.boxplot(data=ky[ky.cls.isin(top)], x=&quot;cls&quot;, y=&quot;mean&quot;, hue=&quot;src&quot;, ax=axes[1])
+    axes[1].tick_params(axis=&quot;x&quot;, rotation=60); axes[1].set_title(&quot;Яркость по классу и исходному снимку&quot;)
+    savefig(&quot;07_kylberg_source_brightness&quot;)
+    print(&quot;Файлов-патчей:&quot;, meta[&quot;Kylberg&quot;].group.nunique(),
+          &quot;| групп (класс, исходный снимок a–d):&quot;, meta[&quot;Kylberg&quot;].groupby([&quot;cls&quot;, &quot;src&quot;]).ngroups,
+          &quot;| патчей в группе:&quot;, meta[&quot;Kylberg&quot;].groupby([&quot;cls&quot;, &quot;src&quot;]).size().unique())
+    print(&quot;Яркость: mean по изображениям =&quot;, round(ky[&quot;mean&quot;].mean(), 2), &quot;± std&quot;, round(ky[&quot;mean&quot;].std(), 3),
+          &quot;(датасет нормирован по яркости)&quot;)
+
+# %% [markdown]
+# ## 8. KTH-TIPS (и KTH-TIPS2-b): масштаб / освещение / образец
+# KTH-TIPS (оригинал): 10 материалов × 81 изображение (9 масштабов × 9 условий), **образцов нет** — разбиение по образцам невозможно.
+# KTH-TIPS2-b: 11 материалов, у каждого 4 физических образца (`sample_a..d`).
+# Для разбиения без утечек: обучение на 3 образцах, тест на 4-м.
+# Соответствие `im` ↔ освещение/поза в доступных файлах не описано; по данным (`sections/01_data/scripts/conditions_eda.py`, рис. 20) 12 кадров образца делятся на 3 группы
+# по 4 кадра с совпадающей геометрией — `pose_group`; `illum_idx` (0–3) — слабая гипотеза. Оба столбца — гипотезы, не факты.
+
+# %%
+if KTH_NAME in meta:
+    kt = stats[KTH_NAME]
+    display(pd.crosstab(meta[KTH_NAME].material, meta[KTH_NAME][&quot;sample&quot;]))
+    fig, axes = plt.subplots(1, 3, figsize=(17, 4.5))
+    sns.boxplot(data=kt, x=&quot;scale&quot;, y=&quot;mean&quot;, ax=axes[0]); axes[0].set_title(&quot;Яркость по масштабу&quot;)
+    sns.boxplot(data=kt, x=&quot;illum_idx&quot;, y=&quot;mean&quot;, ax=axes[1]); axes[1].set_title(&quot;Яркость по индексу освещения (гипотеза)&quot;)
+    sns.boxplot(data=kt, x=&quot;scale&quot;, y=&quot;lap_var&quot;, ax=axes[2]); axes[2].set_yscale(&quot;log&quot;); axes[2].set_title(&quot;Резкость по масштабу&quot;)
+    savefig(&quot;08_kth_conditions&quot;)
+    # вариация внутри класса из-за условий съёмки vs между классами
+    var_total = kt[&quot;mean&quot;].var()
+    within_cond = kt.groupby([&quot;cls&quot;, &quot;scale&quot;, &quot;illum_idx&quot;])[&quot;mean&quot;].var().mean()
+    print(f&quot;Var(mean) общая: {var_total:.1f}; внутри (класс, масштаб, освещение): {within_cond:.1f}&quot;)
+    sample_means = kt.pivot_table(index=&quot;cls&quot;, columns=&quot;sample&quot;, values=&quot;mean&quot;)
+    display(sample_means.round(1))
+
+# %% [markdown]
+# ## 9. DTD: официальные разбиения и размеры
+
+# %%
+if &quot;DTD&quot; in meta:
+    dt = meta[&quot;DTD&quot;]
+    if &quot;split1&quot; in dt:
+        display(pd.crosstab(dt.cls, dt.split1.fillna(&quot;none&quot;)).describe().round(1))
+    sizes = pd.DataFrame([dict(w=r.width, h=r.height) for r in stats[&quot;DTD&quot;].itertuples()])
+    fig, ax = plt.subplots(figsize=(6, 4)); sns.histplot(sizes.w.clip(upper=700), ax=ax, label=&quot;w&quot;, alpha=.5)
+    sns.histplot(sizes.h.clip(upper=700), ax=ax, label=&quot;h&quot;, alpha=.5, color=&quot;C1&quot;); ax.legend(); ax.set_title(&quot;DTD: размеры&quot;)
+    savefig(&quot;09_dtd_sizes&quot;)
+    top = stats[&quot;DTD&quot;].groupby(&quot;cls&quot;)[[&quot;mean&quot;, &quot;std&quot;]].mean().sort_values(&quot;mean&quot;)
+    display(top.head(5).round(1)); display(top.tail(5).round(1))
+
+# %% [markdown]
+# ## 10. Leather: дубликаты, размеры, яркость по классам
+# 6 классов (5 типов дефектов + `non_defective`) × 600 jpg. Проверяем точные дубликаты (md5), выбросы по размеру и
+# не определяется ли класс одной яркостью (возможный shortcut: если класс снимали на отдельном куске кожи/при своём освещении).
+
+# %%
+if &quot;Leather&quot; in meta:
+    lm, lt = meta[&quot;Leather&quot;], stats[&quot;Leather&quot;]
+    from PIL import Image
+    tab = pd.concat([lm.cls.value_counts().rename(&quot;files&quot;), lm.groupby(&quot;cls&quot;).group.nunique().rename(&quot;unique_md5&quot;)], axis=1)
+    tab[&quot;dup_share&quot;] = (1 - tab.unique_md5 / tab.files).round(2)
+    display(tab)
+    if OFFLINE:
+        odd = [(Path(p).parent.name, Path(p).name, (w, h)) for p, w, h in zip(lm.path, lm.width, lm.height) if (w, h) != (227, 227)]
+    else:
+        odd = [(Path(p).parent.name, Path(p).name, Image.open(p).size) for p in lm.path if Image.open(p).size != (227, 227)]
+    print(&quot;Файлы не 227×227:&quot;, odd)
+    fig, axes = plt.subplots(1, 3, figsize=(17, 4.5))
+    sns.boxplot(data=lt, x=&quot;cls&quot;, y=&quot;mean&quot;, ax=axes[0]); axes[0].set_title(&quot;Яркость по классу&quot;)
+    sns.boxplot(data=lt, x=&quot;cls&quot;, y=&quot;std&quot;, ax=axes[1]); axes[1].set_title(&quot;RMS-контраст по классу&quot;)
+    sns.boxplot(data=lt, x=&quot;cls&quot;, y=&quot;lap_var&quot;, ax=axes[2]); axes[2].set_yscale(&quot;log&quot;); axes[2].set_title(&quot;Резкость по классу&quot;)
+    for a in axes: a.tick_params(axis=&quot;x&quot;, rotation=45)
+    savefig(&quot;10_leather_by_class&quot;)
+    display(lt.groupby(&quot;cls&quot;)[[&quot;mean&quot;, &quot;std&quot;, &quot;entropy&quot;, &quot;lap_var&quot;]].mean().round(1))
+
+# %% [markdown]
+# ## 11. PyAFBF (синтетика, для будущей регрессии; в классификации не участвует)
+# 20000 синтетических текстур 64×64, **16-битные PNG**, метки — непрерывные (`hurst_index`, `argmin_len`, `argmin_center`, `hurst_range`).
+# Проверяем: режим файлов, что `features.csv` соответствует картинкам (индекс Хёрста ↔ резкость), распределения меток.
+
+# %%
+from scipy.stats import spearmanr
+if (DATA / &quot;pyafbf&quot;).exists() or (OFFLINE and (OFF / &quot;pyafbf_stats.csv&quot;).exists()):
+    if OFFLINE:
+        pf, ps = pd.read_csv(OFF / &quot;pyafbf_features.csv&quot;), pd.read_csv(OFF / &quot;pyafbf_stats.csv&quot;)
+        print(&quot;Режим/размер: I;16 (64, 64) — из онлайн-прогона | строк в features.csv:&quot;, len(pf))
+    else:
+        pf = eu.pyafbf_meta(DATA / &quot;pyafbf&quot;)
+        with Image.open(pf.path[0]) as im0:
+            print(&quot;Режим/размер:&quot;, im0.mode, im0.size, &quot;| строк в features.csv:&quot;, len(pf))
+        ps = eu.compute_stats(pf.sample(1000, random_state=SEED))
+    ps[&quot;log_lap&quot;] = np.log10(ps.lap_var + 1)
+    print(&quot;Spearman(hurst_index, log10 lap_var) =&quot;, round(spearmanr(ps.hurst_index, ps.log_lap)[0], 3),
+          &quot;| контроль (перемешано):&quot;, round(spearmanr(rng.permutation(ps.hurst_index), ps.log_lap)[0], 3))
+    fig, axes = plt.subplots(1, 3, figsize=(16, 4.5))
+    sns.scatterplot(data=ps, x=&quot;hurst_index&quot;, y=&quot;log_lap&quot;, s=10, alpha=.5, ax=axes[0]); axes[0].set_title(&quot;Индекс Хёрста vs резкость&quot;)
+    sns.histplot(pf.hurst_index, bins=40, ax=axes[1]); axes[1].set_title(&quot;hurst_index&quot;)
+    sns.histplot(pf.argmin_len, bins=40, ax=axes[2]); axes[2].set_title(&quot;argmin_len&quot;)
+    savefig(&quot;11_pyafbf_features&quot;)
+    if not OFFLINE:
+        srt = pf.sort_values(&quot;hurst_index&quot;); pick = srt.index[np.linspace(0, len(srt) - 1, 8).astype(int)]
+        fig, axes = plt.subplots(1, 8, figsize=(16, 2.4))
+        for a, i in zip(axes, pick):
+            a.imshow(eu.load_gray(pf.path[i]), cmap=&quot;gray&quot;, vmin=0, vmax=255); a.axis(&quot;off&quot;); a.set_title(f&quot;H={pf.hurst_index[i]:.2f}&quot;, fontsize=8)
+        savefig(&quot;11_pyafbf_examples&quot;)
+    display(pf.drop(columns=&quot;path&quot;, errors=&quot;ignore&quot;).describe().round(3))
+
+# %% [markdown]
+# ## 12. Нужно ли нормировать вход? Классы с экстремальными статистиками
+
+# %%
+for k, d in stats.items():
+    g = d.groupby(&quot;cls&quot;)[[&quot;mean&quot;, &quot;std&quot;, &quot;lap_var&quot;, &quot;aniso&quot;]].mean()
+    print(f&quot;\n{k}: самые тёмные / светлые / контрастные / резкие классы&quot;)
+    print(&quot; темн:&quot;, list(g[&quot;mean&quot;].nsmallest(3).index), &quot;| светл:&quot;, list(g[&quot;mean&quot;].nlargest(3).index),
+          &quot;| контр:&quot;, list(g[&quot;std&quot;].nlargest(3).index), &quot;| резк:&quot;, list(g[&quot;lap_var&quot;].nlargest(3).index))
+
+# %% [markdown]
+# ## 13. Выводы по датасетам (прогон 2026-10-21 на реальных данных; цифры — из таблиц выше)
+#
+# **Kylberg** (28 классов × 160 PNG 576×576, градации серого, без поворотов)
+# - Чистый и сбалансированный: 4480 файлов, имена парсятся целиком, 4 исходных снимка (a–d) × 40 патчей на класс.
+# - Яркость нормирована самим датасетом: `mean` = 126.97 ± 0.08 у всех изображений — признак яркости бесполезен, а разница между датасетами по яркости искусственная.
+# - Но по `std`/`contrast_rng`/`entropy` (4 простых признака) классы различаются: accuracy 0.64 при случайном уровне 0.036 → **высокий shortcut-риск**. При «обучение на 3 исходных снимках, тест на 4-м» — 0.62, т.е. дело не в утечке между патчами, а в самих различиях контраста.
+# - `group` (класс-снимок-патч) без поворотов уникален для каждого файла и от утечки не защищает; но патчи одного исходного снимка на уровне пикселей не пересекаются (`conditions_eda.py`, часть D), и наивный случайный CV завышает accuracy лишь на 0.2–0.8 п.п. (LBP+GLCM 0.996 vs 0.989; CNN 0.999 vs 0.998). `fold_group` (a–d) оставлен как дешёвая страховка, не как критичная защита.
+# - Изображения 576×576, при сжатии до 200×200 мелкие зёрна (рис, чечевица, кунжут) могут терять детали — для текстурных признаков стоит попробовать кропы вместо ресайза.
+#
+# **KTH-TIPS2-b** (11 материалов × 4 образца × 108 = 4752 RGB PNG)
+# - Структура подтверждена: у всех 44 образцов полная сетка 9 масштабов × 12 `im`, баланс идеальный (432 на класс).
+# - 4519 снимков 200×200, 233 — другого размера (ширина 71–291, высота 85–299 px, 174 уникальных размера): при ресайзе к квадрату искажается пропорция — в загрузчике лучше центральный кроп/паддинг.
+# - **Образцы внутри материала сильно различаются** (например, corduroy c ≈ 35 по яркости против ≈ 127 у a; wool d ≈ 65 против ≈ 118) — это реально разные ткани, а не ошибка. Поэтому разбиение по образцам обязательно: на 4 простых признаках accuracy падает с 0.45 (случайный CV) до 0.36 (тест на неувиденном образце), случайный уровень 0.09.
+# - Общая дисперсия яркости 439, внутри (класс, масштаб, освещение) — 300: бóльшая часть разброса — между образцами, а не между условиями съёмки.
+# - Резкость (`lap_var`) минимальна на крайних масштабах 2 и 10 и примерно постоянна на 3–9 (по boxplot, без теста).
+# - Соответствие `im` ↔ освещение/поза в файлах не описано (сайт KTH при проверке отдавал 502). По данным: 12 кадров образца образуют 3 группы по 4 с общей геометрией — {1,2,3,10}, {4,5,6,11}, {7,8,9,12} (две независимые кластеризации; ближайший по высокочастотной корреляции кадр лежит в своей группе в 51% случаев против 27% случайно); индекс освещения слабо подтверждается периодичностью контраста внутри троек. Старая гипотеза `illum_guess = (im-1)//3` (блоки по 3 = освещения) данными не поддерживается: эти блоки скорее соответствуют позам.
+# - Эмбеддинги ResNet-50 объясняют физическим образцом 47% дисперсии, классом — 33%, масштабом/`im` — по ~1%; наивный случайный CV завышает accuracy на 15–18 п.п. (LBP+GLCM 0.881 vs 0.697; CNN 0.996 vs 0.845) — разбиение по образцам обязательно.
+# - Размер ≠ 200×200 растёт с масштабом (scale 2: 0.2% кадров, scale 10: 15%) — размер файла/паддинг при ресайзе может выдавать масштаб.
+#
+# **DTD** (47 классов × 120 JPEG, RGB, меньшая сторона 231–778 px, медиана 425)
+# - Сбалансирован, официальные 10 сплитов целостны (train/val/test по 40 на класс, без пересечений, покрывают все 5640 файлов — проверено отдельно).
+# - Самый разнородный по яркости/контрасту/резкости (std яркости 42, широкие распределения); картинки «в дикой природе», разные размеры и аспекты — нужен ресайз/кроп.
+# - Shortcut-риск низкий: 4 простых признака дают 0.078 при случайном уровне 0.021 — классы по яркости/контрасту почти не разделимы.
+# - Метки неоднозначны: у 15.9% изображений &gt;1 атрибута (`labels_joint_anno.txt`: polka-dotted+dotted, lined+banded, banded+striped, stained/smeared/marbled+blotchy); доля неоднозначных изображений класса отрицательно связана с F1 CNN (Spearman −0.54, 47 классов).
+# - Классы DTD — атрибуты (striped, zigzagged…), а не материалы; на одной картинке могут быть несколько атрибутов, метки шумнее.
+#
+# **Leather** (6 классов × 600 jpg, 227×227 RGB; 5 типов дефектов + `non_defective`)
+# - Классы сбалансированы по числу файлов, но **не по числу уникальных изображений**: уникальных md5 всего 3054 из 3600; `growth_marks` — 286 из 600 (52% копий), `non_defective` — 370 из 600 (38%). Копий между классами нет.
+# - Два файла 4608×3288 (`grain_off`, `pinhole`) — выбросы по размеру, нужен ресайз/исключение.
+# - Дефекты низкоконтрастные: RMS-контраст изображения ≈ 6.5 (у Kylberg ≈ 37, у DTD ≈ 41), диапазон p1–p99 ≈ 30 — нужна нормировка контраста.
+# - **Яркость сильно различается по классам** (folding_marks ≈ 131, grain_off ≈ 98, pinhole ≈ 107, growth_marks ≈ 87, non_defective ≈ 74, loose_grains ≈ 59). Линейный тест по 4 простым признакам даёт лишь 0.465 / 0.454 при случайном 0.167, но он **занижает** shortcut: по `sections/01_data/scripts/shortcut_check.py` цвет (mean RGB/HSV) даёт RF accuracy 0.97, освещение 0.84, mean+std 0.80 (LR хуже: 0.68 / 0.44 / 0.40). Классы, вероятно, сняты на разных кусках кожи (цвет определяет класс); JPEG-метаданные у всех классов одинаковы.
+# - Для разбиений — группы по кластерам почти-копий (`splits/baseline_audit/manifest.csv`, `sections/01_data/scripts/leakage_check.py`: у 3.5% снимков есть отражённая/повёрнутая копия в другом fold); без информации об исходных кусках кожи полностью честного разбиения построить нельзя.
+#
+# **PyAFBF** (20000 синтетических 16-битных PNG 64×64, непрерывные метки; не для классификации)
+# - Файлы 16-битные: `convert(&quot;L&quot;)` насыщает всё до 255, поэтому используется `eda_utils.to_gray`.
+# - `features.csv` соответствует картинкам: Spearman индекса Хёрста и log-резкости ≈ −0.965 (контроль с перемешиванием ≈ 0.01).
+# - Для будущей регрессии годится как контролируемый эталон (известные шероховатость/направленность); классы можно получить только искусственным биннингом метки — для текущей задачи не используется.
+#
+# **Для экспериментов**
+# - Группы: Kylberg — `fold_group` (a–d); KTH — `fold_group` (образец a–d) или `group` (материал/образец); DTD — официальные `splitK`; Leather — `group` (md5).
+# - Для классификации: Kylberg, KTH-TIPS2-b, DTD и Leather — основные кандидаты; Leather ближе всего к прикладной задаче (дефекты), но самый «грязный» (дубликаты, shortcut по яркости).
+# - Из-за разных свойств (Kylberg нормирован, KTH резко различается между образцами, DTD — «дикий», Leather — низкоконтрастный и с разной яркостью по классам) нужна нормировка и аугментации яркости/контраста; сравнивать датасеты по абсолютной яркости некорректно.
+# - Для проверки гипотезы о shortcut-признаках Kylberg — самый подходящий кандидат.
+
+# %%
+if OFFLINE:
+    print(&quot;OFFLINE: файлы в reports/ не перезаписаны (все значения взяты из reports/data_audit/offline и reports/data_audit/image_stats_all.csv)&quot;)
+else:
+    allst.to_csv(REP / &quot;image_stats_all.csv&quot;, index=False)
+    print(&quot;Saved:&quot;, sorted(p.name for p in REP.glob(&quot;*.csv&quot;)))
+</code></pre></article>
+      <footer class="footer"><a href="../../../../index.html">Атлас текстур</a><a href="../../../../project.html">Документация проекта</a></footer>
+    </main>
+    
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

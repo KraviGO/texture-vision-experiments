@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru" data-root=".">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>Дообучение и контрольные опыты · Атлас текстур</title>
+  <link rel="stylesheet" href="./ui/site.css">
+  <script defer src="./ui/search-index.js"></script>
+  <script defer src="./ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="materials/reports/README.html">Результаты экспериментов</a>
+        <a href="materials/docs/reference/README.html">Справочники</a>
+        <a href="notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="materials/docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="materials/reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="notebooks.html" aria-current="location"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="materials/sections/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="materials/docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="index.html">Главная</a><span aria-hidden="true">/</span><a href="notebooks.html">Ноутбуки</a></nav><h1 class="page-title">Дообучение и контрольные опыты</h1><p class="page-intro">LoRA, головы, предобучение и устойчивость.</p><nav class="material-path" aria-label="Действия с ноутбуком"><a download href="downloads/sections/03_training/study.ipynb">Скачать .ipynb</a><a href="03-training.html">Глава книги</a></nav><article class="prose"><details class='notebook-code'><summary>Код ячейки</summary><pre><code>from pathlib import Path
+
+cwd = Path.cwd()
+ROOT = next(p for p in (cwd, *cwd.parents) if (p / &#x27;requirements.txt&#x27;).is_file() and (p / &#x27;sections&#x27;).is_dir())</code></pre></details><h2 id="03-дообучение-и-головы">03. Дообучение и головы</h2>
+<p><a href="materials/shared/lt/data.py.html">shared/lt/data.py</a> предоставляет изображения и протоколы, <a href="materials/shared/lt/models.py.html">shared/lt/models.py</a> задаёт бэкбоны и головы, <a href="materials/shared/lt/train.py.html">shared/lt/train.py</a> обучает модель, а <a href="materials/shared/lt/sweep.py.html">shared/lt/sweep.py</a> перебирает конфигурации из <code>sections/03_training/configs/</code>. Ниже пять опытов E1–E5, всего 333 запуска. Строк в JSONL больше, поскольку один запуск может вычислять несколько голов. Все сравнения главы относятся к <code>val</code> и одному seed.</p>
+<h2 id="031-e1-отбор-лёгких-бэкбонов">03.1. E1. Отбор лёгких бэкбонов</h2>
+<p><strong>Вопрос.</strong> Какая лёгкая замороженная сеть служит сильной базой?</p>
+<p><strong>Как проверили.</strong> <a href="materials/sections/03_training/configs/e1_screen.py.html">E1</a> сравнивает бэкбоны и головы <code>mean</code>/<code>cov</code>. Прочитайте одну строку результата.</p>
+<details class='notebook-code'><summary>Код ячейки</summary><pre><code>import json
+from pathlib import Path
+
+with Path(ROOT / &#x27;runs/e1_screen/metrics.jsonl&#x27;).open() as source:
+    row = json.loads(next(source))
+print({k: row[k] for k in (&#x27;backbone&#x27;, &#x27;head&#x27;, &#x27;dataset&#x27;, &#x27;protocol&#x27;, &#x27;val_acc&#x27;)})</code></pre></details><pre class='notebook-output'><code>{&#x27;backbone&#x27;: &#x27;mobilenetv3_l&#x27;, &#x27;head&#x27;: &#x27;mean&#x27;, &#x27;dataset&#x27;: &#x27;DTD&#x27;, &#x27;protocol&#x27;: &#x27;split1&#x27;, &#x27;val_acc&#x27;: 0.6365614798694232}</code></pre><p><strong>Что получилось.</strong> DINOv2-S с 82,3% на отборочном наборе сравнения опередил ConvNeXt-Nano (78,5%).</p>
+<p><strong>Где пригодилось.</strong> DINOv2-S и EfficientNet-B0 взяли как представителей ViT и компактных CNN для подробных контролей.</p>
+<h2 id="032-e2-насколько-сильно-менять-веса">03.2. E2. Насколько сильно менять веса</h2>
+<p><strong>Вопрос.</strong> Как влияют FT (полное дообучение), LP-FT (сначала голова, потом сеть) и LoRA (обучение небольших добавок к весам)?</p>
+<p><strong>Как проверили.</strong> <a href="materials/sections/03_training/configs/e2_tune.py.html">E2</a> меняет рецепт и скорости обучения. Записи в <a href="materials/runs/e2_tune/metrics.jsonl.html">журнал E2</a> хранят <code>mode</code>, <code>args.lr_bb</code> и <code>args.lr_lora</code>.</p>
+<p><strong>Что получилось.</strong> На DINOv2-S LoRA, FT с малой скоростью и LP-FT дали около 84–85%. FT с <code>lr_bb=1e-4</code> дал 69,6%.</p>
+<p><strong>Где пригодилось.</strong> Для следующих опытов выбрали щадящие рецепты, а близкие оценки оставили для контрольных сравнений.</p>
+<h2 id="033-e3-как-настроить-ковариационную-голову">03.3. E3. Как настроить ковариационную голову</h2>
+<p><strong>Вопрос.</strong> Что меняют размерность проекции, dropout и нормировка?</p>
+<p><strong>Как проверили.</strong> <a href="materials/sections/03_training/configs/e3_head.py.html">E3</a> применяет несколько голов к одному замороженному бэкбону. Найдите <code>cov-d24-nln</code> в <a href="materials/reports/training/TRAINING_RESULTS.html">сводке</a>.</p>
+<p><strong>Что получилось.</strong> <code>cov-d24-nln</code> на DINOv2-S дал 84,6% против 83,1% у <code>mean</code> на этих протоколах.</p>
+<p><strong>Где пригодилось.</strong> E6 отдельно проверил проекцию и LayerNorm, чтобы выяснить, сколько прибавляет именно ковариация.</p>
+<h2 id="034-e4-предобучение-на-других-текстурах">03.4. E4. Предобучение на других текстурах</h2>
+<p><strong>Вопрос.</strong> Улучшит ли доменное предобучение признаки для отложенных датасетов?</p>
+<p><strong>Как проверили.</strong> <a href="materials/shared/lt/pretrain.py.html">pretrain.py</a> использует неразмеченный пул B. <a href="materials/sections/03_training/configs/e4_pre.py.html">E4</a> сравнивает исходные веса, предобученные веса и перенос совместимых проекций на группе A (DTD, FMD, Leather).</p>
+<p><strong>Что получилось.</strong> Среди 54 запусков метод не дал улучшения над базой по сводке исследования. Снижение составило около 27 п.п. для DINOv2-S и 10 п.п. для EfficientNet-B0.</p>
+<p><strong>Где пригодилось.</strong> В T2 проверили другой рецепт с малым <code>lr</code>, якорем к исходным признакам и сигналом от учителя. <a href="materials/docs/reference/research-log.html#92-%D0%BF%D0%BE%D1%87%D0%B5%D0%BC%D1%83-%D0%BF%D1%80%D0%BE%D0%B2%D0%B0%D0%BB%D0%B8%D0%BB%D0%BE%D1%81%D1%8C-e4-%D0%B3%D0%B8%D0%BF%D0%BE%D1%82%D0%B5%D0%B7%D1%8B-%D0%BD%D0%B5-%D0%BF%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%B5%D0%BD%D1%8B-%D1%8D%D0%BA%D1%81%D0%BF%D0%B5%D1%80%D0%B8%D0%BC%D0%B5%D0%BD%D1%82%D0%BE%D0%BC">Разбор E4</a>.</p>
+<h2 id="035-e5-как-сочетаются-голова-и-аугментации">03.5. E5. Как сочетаются голова и аугментации</h2>
+<p><strong>Вопрос.</strong> Повторяется ли польза <code>cov</code>, фотометрики и масштабного кропа в разных настройках?</p>
+<p><strong>Как проверили.</strong> <a href="materials/sections/03_training/configs/e5_combo.py.html">E5</a> комбинирует головы, рецепты и аугментации. Сводка разделяет лучшую конфигурацию и средний эффект компонента.</p>
+<p><strong>Что получилось.</strong> Отдельная конфигурация DINOv2-S + LoRA + <code>cov-d24-nln</code> достигла 87,5%. Средний эффект <code>cov</code> был +0,4…+0,7 п.п. на двух бэкбонах, без статистического подтверждения. Масштабный кроп дал около −5,4 п.п. на Leather.</p>
+<p><strong>Где пригодилось.</strong> E6 разложил эффекты по компонентам, а R1–R6 проверили устойчивость при смене условий. <a href="materials/reports/training/TRAINING_RESULTS.html">Таблицы E1–E5</a> · <a href="materials/reports/training/EFFECTS.html">Парный разбор</a>.</p>
+<h2 id="04-контрольные-опыты-и-устойчивость">04. Контрольные опыты и устойчивость</h2>
+<p>Контрольный опыт сохраняет общий протокол и меняет один интересующий фактор. Так можно объяснить эффект, который в общей таблице скрыт за несколькими одновременными изменениями.</p>
+<h2 id="041-e6-что-даёт-прибавку-в-обучаемой-голове">04.1. E6. Что даёт прибавку в обучаемой голове</h2>
+<p><strong>Вопрос.</strong> Объясняется ли выигрыш самой ковариацией и где полезна LoRA?</p>
+<p><strong>Как проверили.</strong> В <a href="materials/sections/03_training/configs/e6_explain.py.html">E6</a> контроль <code>o1</code> сохраняет проекцию и LayerNorm и использует статистики первого порядка. В другой серии варьировали ранг, глубину и скорость обучения LoRA. <a href="materials/runs/e6_explain/metrics.jsonl.html">Записи E6</a>.</p>
+<p><strong>Что получилось.</strong> Для DINOv2-S контроль воспроизвёл основную часть эффекта <code>cov</code>. Для EfficientNet-B0 дополнительный эффект второго порядка около +1,4 п.п. остался предварительным. Выигрыш LoRA над замороженным DINOv2-S на этой серии в основном пришёлся на Leather.</p>
+<p><strong>Где пригодилось.</strong> Позже ковариацию проверили на фиксированных картах признаков нескольких уровней. <a href="materials/docs/reference/research-log.html#12-%D0%B8%D1%82%D0%BE%D0%B3%D0%B8-e6">Результаты E6</a>.</p>
+<h2 id="042-r1r3-новый-масштаб-условия-и-физический-образец">04.2. R1–R3. Новый масштаб, условия и физический образец</h2>
+<p><strong>Вопрос.</strong> Как меняется качество, если заменить масштаб, условия съёмки или образец материала?</p>
+<p><strong>Как проверили.</strong> <a href="materials/sections/03_training/configs/r_robust.py.html">r_robust.py</a> задаёт сдвиги KTH-TIPS2-b. R1 меняет диапазон масштаба, R2 удерживает условия по разным группам, R3 использует новый физический образец в <code>val</code>.</p>
+<p><strong>Что получилось.</strong> У DINOv2-S переход с мелких масштабов к крупным стоил около 7–8 п.п. R2 дал падение до 2 п.п., а R3 — 82–88% в зависимости от рецепта.</p>
+<p><strong>Где пригодилось.</strong> Масштаб стал отдельным фактором для S5 и S12. Физический образец остался единицей разбиения KTH. <a href="materials/reports/training/ROBUST_RESULTS.html">Таблицы R1–R3</a>.</p>
+<h2 id="043-r4-устойчивость-к-искажениям">04.3. R4. Устойчивость к искажениям</h2>
+<p><strong>Вопрос.</strong> Сохраняет ли модель результат при дефектах изображения?</p>
+<p><strong>Как проверили.</strong> <a href="materials/shared/lt/robust.py.html">shared/lt/robust.py</a> применяет 12 возмущений. <code>clean</code> — accuracy на чистых изображениях, <code>mCA</code> — средняя accuracy по 12 искажениям. Падение в п.п. равно <code>100 × (clean − mCA)</code> для метрик в долях.</p>
+<details class='notebook-code'><summary>Код ячейки</summary><pre><code>clean, mca = 0.791, 0.612  # EfficientNet-B0, tn_mean, R4 val
+print(f&#x27;Падение: {100 * (clean - mca):.1f} п.п.&#x27;)</code></pre></details><pre class='notebook-output'><code>Падение: 17.9 п.п.</code></pre><p><strong>Что получилось.</strong> Одни из главных проблем — размытие, шум, даунсэмплинг и зум. У EfficientNet-B0 с <code>mean</code> полное FT подняло <code>clean</code> с 74,3% до 79,1%, а mCA снизилась с 64,9% до 61,2%.</p>
+<p><strong>Где пригодилось.</strong> Это задало вопрос I9 о причинах падения. <a href="materials/reports/training/ROBUST_RESULTS.html#r4-%D1%82%D0%B5%D1%81%D1%82%D0%BE%D0%B2%D1%8B%D0%B5-%D0%B8%D1%81%D0%BA%D0%B0%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F-val-7-%D0%BF%D1%80%D0%BE%D1%82%D0%BE%D0%BA%D0%BE%D0%BB%D0%BE%D0%B2-%D1%81%D1%80%D0%B5%D0%B4%D0%BD%D0%B5%D0%B5-%D0%BF%D0%BE-%D0%B4%D0%B0%D1%82%D0%B0%D1%81%D0%B5%D1%82%D0%B0%D0%BC">Таблица R4</a>.</p>
+<h2 id="044-r5-и-r6-перенос-на-другие-условия-и-данные">04.4. R5 и R6. Перенос на другие условия и данные</h2>
+<p><strong>Вопрос.</strong> Что происходит при сдвиге яркости Leather и переходе на другой набор KTH?</p>
+<p><strong>Как проверили.</strong> R5 обучает на более тёмной части Leather и проверяет на более светлой. R6 ограничивает перенос KTH-TIPS2-b → KTH-TIPS шестью общими классами. Конфигурации заданы в <a href="materials/sections/03_training/configs/r_robust.py.html">r_robust.py</a>.</p>
+<p><strong>Что получилось.</strong> R5 показал потери при сдвиге яркости даже у серого нормированного входа. На R6 получено 82–92% на шести классах.</p>
+<p><strong>Где пригодилось.</strong> Для Leather сохраняем оговорку о съёмке и разбиении, а R6 трактуем как отдельный перенос с другим набором классов. <a href="materials/reports/training/ROBUST_RESULTS.html">Таблицы R5 и R6</a>.</p>
+<h2 id="045-i9-как-вернуть-устойчивость-cnn">04.5. I9. Как вернуть устойчивость CNN</h2>
+<p><strong>Вопрос.</strong> Что влияет сильнее — скорость обучения, статистики BatchNorm или аугментации?</p>
+<p><strong>Как проверили.</strong> <a href="materials/sections/03_training/configs/i9_cnn.py.html">I9</a> сравнил 91 запуск с общими протоколами R4. У EfficientNet-B0 <code>fbn</code> фиксирует статистики BatchNorm, <code>pdeg_fbn</code> добавляет фотометрику и деградации. Разберите сначала эти строки в <a href="materials/reports/training/I9_RESULTS.html">отчёте I9</a>.</p>
+<p><strong>Что получилось.</strong> mCA выросла с 61,7% для <code>tn_cov</code> до 73,0% для <code>fbn</code> и 79,0% для <code>pdeg_fbn</code>. У последнего <code>clean</code> выросла с 80,1% до 82,4%.</p>
+<p><strong>Где пригодилось.</strong> Для CNN получен рецепт устойчивого FT на изученных протоколах. Перед обобщением важна проверка на других моделях, датасетах и seed. <a href="materials/sections/03_training/scripts/analyze_i9.py.html">Код разбора</a>.</p>
+<h3 id="как-читать-журнал-обучения">Как читать журнал обучения</h3>
+<p>Одна строка содержит бэкбон, голову, датасет и метрику. Ниже — покрытие журнала E1 по головам и наборам.</p>
+<details class='notebook-code'><summary>Код ячейки</summary><pre><code>import pandas as pd
+
+runs = pd.read_json(ROOT / &#x27;runs/e1_screen/metrics.jsonl&#x27;, lines=True)
+print(runs.groupby([&#x27;dataset&#x27;, &#x27;head&#x27;]).size().unstack().fillna(0).to_string())</code></pre></details><pre class='notebook-output'><code>head         cov  mean
+dataset               
+DTD            9     9
+FMD           18    18
+GTOS-Mobile    8     8
+KTH-TIPS2-b   18    18
+Leather       18    18
+MINC-2500      8     8</code></pre></article>
+      <footer class="footer"><a href="index.html">Атлас текстур</a><a href="project.html">Документация проекта</a></footer>
+    </main>
+    <aside class="toc"><nav aria-label="На этой странице"><p>На этой странице</p><a href="#03-дообучение-и-головы">03. Дообучение и головы</a><a href="#031-e1-отбор-лёгких-бэкбонов">03.1. E1. Отбор лёгких бэкбонов</a><a href="#032-e2-насколько-сильно-менять-веса">03.2. E2. Насколько сильно менять веса</a><a href="#033-e3-как-настроить-ковариационную-голову">03.3. E3. Как настроить ковариационную голову</a><a href="#034-e4-предобучение-на-других-текстурах">03.4. E4. Предобучение на других текстурах</a><a href="#035-e5-как-сочетаются-голова-и-аугментации">03.5. E5. Как сочетаются голова и аугментации</a><a href="#04-контрольные-опыты-и-устойчивость">04. Контрольные опыты и устойчивость</a><a href="#041-e6-что-даёт-прибавку-в-обучаемой-голове">04.1. E6. Что даёт прибавку в обучаемой голове</a><a href="#042-r1r3-новый-масштаб-условия-и-физический-образец">04.2. R1–R3. Новый масштаб, условия и физический образец</a><a href="#043-r4-устойчивость-к-искажениям">04.3. R4. Устойчивость к искажениям</a><a href="#044-r5-и-r6-перенос-на-другие-условия-и-данные">04.4. R5 и R6. Перенос на другие условия и данные</a><a href="#045-i9-как-вернуть-устойчивость-cnn">04.5. I9. Как вернуть устойчивость CNN</a></nav></aside>
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

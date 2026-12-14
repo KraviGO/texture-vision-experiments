@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ru" data-root="../../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>confidence_intervals.py · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../../ui/site.css">
+  <script defer src="../../../../ui/search-index.js"></script>
+  <script defer src="../../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../../../reports/README.html">Результаты экспериментов</a>
+        <a href="../../../docs/reference/README.html">Справочники</a>
+        <a href="../../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../../../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../../../reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../README.html" aria-current="location"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../../../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../../README.html">Тематические разделы</a><span aria-hidden="true">/</span><a href="../README.html">Базовые методы</a></nav><h1 class="page-title">confidence_intervals.py</h1><p class="material-path"><code>sections/02_baselines/scripts/confidence_intervals.py</code><a download href="../../../../downloads/sections/02_baselines/scripts/confidence_intervals.py">Скачать файл</a></p><article class="prose"><pre><code>#!/usr/bin/env python3
+&quot;&quot;&quot;95% confidence intervals for every method (LBP+GLCM x LR/RF, ResNet-50 linear probe) and paired differences.
+
+Method: cluster (group) bootstrap over the leakage groups of splits/baseline_audit/manifest.csv, B = 2000 resamples of whole groups
+(Kylberg: class+source image, KTH-TIPS2-b: physical sample, Leather: near-copy cluster, DTD: image). Images of one group are
+strongly correlated, so a plain per-image bootstrap would give intervals that are too narrow (design effect `deff` below).
+The very same resamples are used for all methods of a dataset, hence differences are *paired*.
+Protocols: `cv` = pooled leave-one-fold-out predictions (Kylberg, KTH, Leather); `fixed` = manifest test split (all; DTD official).
+Also reported: between-fold mean +- sd and a t-interval over folds (captures training-set variation, wide for 4-5 folds).
+What it does NOT cover: variation of the data collection itself (e.g. only 4 physical samples per KTH material, unknown leather pieces),
+random-forest seeds, hyper-parameter choice.
+Outputs: reports/baselines/confidence_intervals/intervals.csv, reports/baselines/confidence_intervals/paired_differences.csv, reports/baselines/figures/16_confidence_intervals.png
+&quot;&quot;&quot;
+import sys, warnings
+from pathlib import Path
+
+import matplotlib
+matplotlib.use(&quot;Agg&quot;)
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from scipy import stats
+from sklearn.metrics import f1_score
+
+ROOT = Path(__file__).resolve().parents[3]
+OUT, FIG = ROOT / &quot;reports&quot; / &quot;baselines&quot; / &quot;confidence_intervals&quot;, ROOT / &quot;reports&quot; / &quot;baselines&quot; / &quot;figures&quot;
+OUT.mkdir(parents=True, exist_ok=True)
+FIG.mkdir(parents=True, exist_ok=True)
+warnings.filterwarnings(&quot;ignore&quot;)
+B, SEED, ALPHA = 2000, 0, 0.05
+
+
+def load():
+    hand = pd.read_csv(ROOT / &quot;reports&quot; / &quot;baselines&quot; / &quot;handcrafted&quot; / &quot;predictions.csv&quot;)
+    hand = hand.assign(family=&quot;LBP+GLCM&quot;, method=hand.features, layer=&quot;&quot;)
+    cnn = pd.read_csv(ROOT / &quot;reports&quot; / &quot;baselines&quot; / &quot;cnn_probe&quot; / &quot;predictions.csv&quot;)
+    cnn = cnn.assign(family=&quot;ResNet-50 probe&quot;, method=cnn.variant, model=&quot;LR&quot;)
+    cols = [&quot;dataset&quot;, &quot;family&quot;, &quot;method&quot;, &quot;layer&quot;, &quot;model&quot;, &quot;protocol&quot;, &quot;path&quot;, &quot;y&quot;, &quot;pred&quot;]
+    return pd.concat([hand[cols], cnn[cols]], ignore_index=True)
+
+
+def metrics_from_conf(C):
+    &quot;&quot;&quot;C: (..., K, K) confusion counts (rows = true). Returns accuracy and macro-F1 over classes that occur.&quot;&quot;&quot;
+    tp = np.diagonal(C, axis1=-2, axis2=-1)
+    row, col = C.sum(-1), C.sum(-2)
+    acc = tp.sum(-1) / np.maximum(row.sum(-1), 1)
+    den = row + col
+    f1 = np.where(den &gt; 0, 2 * tp / np.maximum(den, 1), np.nan)
+    return acc, np.nanmean(f1, axis=-1)
+
+
+def label(k):
+    fam, meth, layer, model = k
+    return f&quot;{fam} | {meth}{&#x27; &#x27; + layer if layer else &#x27;&#x27;} | {model}&quot;
+
+
+def main():
+    P = load()
+    m = pd.read_csv(ROOT / &quot;splits&quot; / &quot;baseline_audit&quot; / &quot;manifest.csv&quot;)
+    grp = m.set_index([&quot;dataset&quot;, &quot;path&quot;]).group
+    cvf = pd.concat([pd.read_csv(ROOT / &quot;reports&quot; / &quot;baselines&quot; / &quot;handcrafted&quot; / &quot;results_cv_folds.csv&quot;).assign(family=&quot;LBP+GLCM&quot;, method=lambda d: d.features, layer=&quot;&quot;),
+                     pd.read_csv(ROOT / &quot;reports&quot; / &quot;baselines&quot; / &quot;cnn_probe&quot; / &quot;results_cv_folds.csv&quot;).assign(family=&quot;ResNet-50 probe&quot;, method=lambda d: d.variant, model=&quot;LR&quot;)])
+    rng = np.random.default_rng(SEED)
+    rows, diffs = [], []
+    for (ds, proto), d in P.groupby([&quot;dataset&quot;, &quot;protocol&quot;]):
+        keys = sorted(set(map(tuple, d[[&quot;family&quot;, &quot;method&quot;, &quot;layer&quot;, &quot;model&quot;]].values)))
+        paths = np.sort(d[(d.family == keys[0][0]) &amp; (d.method == keys[0][1]) &amp; (d.layer == keys[0][2]) &amp; (d.model == keys[0][3])].path.unique())
+        gid = pd.factorize(pd.Series([grp[(ds, p)] for p in paths]))[0]
+        G, n = gid.max() + 1, len(paths)
+        K = int(d.y.max()) + 1
+        W = rng.multinomial(G, np.full(G, 1 / G), size=B).astype(np.float32)        # same resamples for all methods
+        acc_b = {}
+        for key in keys:
+            q = d[(d.family == key[0]) &amp; (d.method == key[1]) &amp; (d.layer == key[2]) &amp; (d.model == key[3])].set_index(&quot;path&quot;).loc[paths]
+            assert len(q) == n and q.index.is_unique
+            y, pr = q.y.values, q.pred.values
+            Cg = np.bincount(gid * K * K + y * K + pr, minlength=G * K * K).reshape(G, K * K).astype(np.float32)
+            a0, f0 = metrics_from_conf(Cg.sum(0).reshape(K, K))
+            assert abs(a0 - (y == pr).mean()) &lt; 1e-6 and abs(f0 - f1_score(y, pr, average=&quot;macro&quot;)) &lt; 1e-6
+            ab, fb = metrics_from_conf((W @ Cg).reshape(B, K, K))
+            acc_b[key] = ab
+            lo, hi = np.percentile(ab, [100 * ALPHA / 2, 100 * (1 - ALPHA / 2)])
+            flo, fhi = np.percentile(fb, [100 * ALPHA / 2, 100 * (1 - ALPHA / 2)])
+            se_binom = np.sqrt(a0 * (1 - a0) / n)
+            row = dict(dataset=ds, protocol=proto, family=key[0], method=key[1], layer=key[2], model=key[3], n=n, groups=int(G),
+                       acc=a0, acc_lo=lo, acc_hi=hi, f1=f0, f1_lo=flo, f1_hi=fhi, se_boot=ab.std(ddof=1), se_binom=se_binom,
+                       deff=(ab.std(ddof=1) / se_binom) ** 2 if se_binom &gt; 0 else np.nan)
+            if proto == &quot;cv&quot;:
+                f = cvf[(cvf.dataset == ds) &amp; (cvf.family == key[0]) &amp; (cvf.method == key[1]) &amp; (cvf.layer == key[2]) &amp; (cvf.model == key[3])].acc.values
+                t = stats.t.ppf(1 - ALPHA / 2, len(f) - 1)
+                row.update(n_folds=len(f), fold_mean=f.mean(), fold_sd=f.std(ddof=1),
+                           fold_ci_lo=f.mean() - t * f.std(ddof=1) / np.sqrt(len(f)), fold_ci_hi=f.mean() + t * f.std(ddof=1) / np.sqrt(len(f)))
+            rows.append(row)
+
+        def pair(name, a, b):
+            if a in acc_b and b in acc_b:
+                dd = acc_b[a] - acc_b[b]
+                lo, hi = np.percentile(dd, [100 * ALPHA / 2, 100 * (1 - ALPHA / 2)])
+                pa = next(r[&quot;acc&quot;] for r in rows if (r[&quot;dataset&quot;], r[&quot;protocol&quot;]) == (ds, proto) and (r[&quot;family&quot;], r[&quot;method&quot;], r[&quot;layer&quot;], r[&quot;model&quot;]) == a)
+                pb = next(r[&quot;acc&quot;] for r in rows if (r[&quot;dataset&quot;], r[&quot;protocol&quot;]) == (ds, proto) and (r[&quot;family&quot;], r[&quot;method&quot;], r[&quot;layer&quot;], r[&quot;model&quot;]) == b)
+                diffs.append(dict(dataset=ds, protocol=proto, comparison=name, diff=pa - pb, lo=lo, hi=hi, excludes_zero=bool(lo &gt; 0 or hi &lt; 0)))
+
+        H, N = &quot;LBP+GLCM&quot;, &quot;ResNet-50 probe&quot;
+        for model in (&quot;LR&quot;, &quot;RF&quot;):
+            pair(f&quot;LBP+GLCM_norm - brightness ({model})&quot;, (H, &quot;lbp+glcm_norm&quot;, &quot;&quot;, model), (H, &quot;bright (mean,std)&quot;, &quot;&quot;, model))
+            pair(f&quot;CNN rgb l234 - LBP+GLCM_norm ({model})&quot;, (N, &quot;rgb&quot;, &quot;l234&quot;, &quot;LR&quot;), (H, &quot;lbp+glcm_norm&quot;, &quot;&quot;, model))
+        pair(&quot;CNN rgb l4 - LBP+GLCM_norm (LR)&quot;, (N, &quot;rgb&quot;, &quot;l4&quot;, &quot;LR&quot;), (H, &quot;lbp+glcm_norm&quot;, &quot;&quot;, &quot;LR&quot;))
+        pair(&quot;CNN l234 - l4 (rgb)&quot;, (N, &quot;rgb&quot;, &quot;l234&quot;, &quot;LR&quot;), (N, &quot;rgb&quot;, &quot;l4&quot;, &quot;LR&quot;))
+        pair(&quot;CNN gray_norm l234 - LBP+GLCM_norm (RF)&quot;, (N, &quot;gray_norm&quot;, &quot;l234&quot;, &quot;LR&quot;), (H, &quot;lbp+glcm_norm&quot;, &quot;&quot;, &quot;RF&quot;))
+        for layer in (&quot;l4&quot;, &quot;l234&quot;):
+            for v in (&quot;gray_norm&quot;, &quot;gray&quot;, &quot;rgb_gw&quot;, &quot;rgb_chnorm&quot;):
+                pair(f&quot;colour effect {layer}: rgb - {v}&quot;, (N, &quot;rgb&quot;, layer, &quot;LR&quot;), (N, v, layer, &quot;LR&quot;))
+        pair(&quot;brightness RF - LBP+GLCM_norm RF&quot;, (H, &quot;bright (mean,std)&quot;, &quot;&quot;, &quot;RF&quot;), (H, &quot;lbp+glcm_norm&quot;, &quot;&quot;, &quot;RF&quot;))
+        pair(&quot;glcm_raw - glcm_norm (RF)&quot;, (H, &quot;glcm_raw&quot;, &quot;&quot;, &quot;RF&quot;), (H, &quot;glcm_norm&quot;, &quot;&quot;, &quot;RF&quot;))
+        print(&quot;done&quot;, ds, proto, f&quot;(n={n}, groups={G})&quot;, flush=True)
+
+    R = pd.DataFrame(rows)
+    D = pd.DataFrame(diffs)
+    R.round(4).to_csv(OUT / &quot;intervals.csv&quot;, index=False)
+    D.round(4).to_csv(OUT / &quot;paired_differences.csv&quot;, index=False)
+    return R, D
+
+
+def figure(R):
+    show = [(&quot;LBP+GLCM&quot;, &quot;bright (mean,std)&quot;, &quot;&quot;, &quot;RF&quot;), (&quot;LBP+GLCM&quot;, &quot;lbp+glcm_norm&quot;, &quot;&quot;, &quot;LR&quot;), (&quot;LBP+GLCM&quot;, &quot;lbp+glcm_norm&quot;, &quot;&quot;, &quot;RF&quot;),
+            (&quot;ResNet-50 probe&quot;, &quot;rgb&quot;, &quot;l4&quot;, &quot;LR&quot;), (&quot;ResNet-50 probe&quot;, &quot;rgb&quot;, &quot;l234&quot;, &quot;LR&quot;),
+            (&quot;ResNet-50 probe&quot;, &quot;gray&quot;, &quot;l234&quot;, &quot;LR&quot;), (&quot;ResNet-50 probe&quot;, &quot;rgb_chnorm&quot;, &quot;l234&quot;, &quot;LR&quot;), (&quot;ResNet-50 probe&quot;, &quot;gray_norm&quot;, &quot;l4&quot;, &quot;LR&quot;),
+            (&quot;ResNet-50 probe&quot;, &quot;gray_norm&quot;, &quot;l234&quot;, &quot;LR&quot;)]
+    order = [&quot;Kylberg&quot;, &quot;KTH-TIPS2-b&quot;, &quot;DTD&quot;, &quot;Leather&quot;]
+    fig, axes = plt.subplots(2, 2, figsize=(15, 9))
+    for ax, ds in zip(axes.ravel(), order):
+        proto = &quot;fixed&quot; if ds == &quot;DTD&quot; else &quot;cv&quot;
+        d = R[(R.dataset == ds) &amp; (R.protocol == proto)]
+        items = []
+        for k in show:
+            r = d[(d.family == k[0]) &amp; (d.method == k[1]) &amp; (d.layer == k[2]) &amp; (d.model == k[3])]
+            if len(r):
+                items.append((label(k).replace(&quot;LBP+GLCM | &quot;, &quot;&quot;).replace(&quot;ResNet-50 probe | &quot;, &quot;CNN &quot;), r.iloc[0]))
+        for i, (name, r) in enumerate(items[::-1]):
+            col = &quot;#4C78A8&quot; if name.startswith(&quot;CNN&quot;) else &quot;#E45756&quot;
+            ax.plot([r.acc_lo, r.acc_hi], [i, i], color=col, lw=3.5, solid_capstyle=&quot;butt&quot;)
+            ax.plot(r.acc, i, &quot;o&quot;, color=&quot;k&quot;, ms=4)
+            if proto == &quot;cv&quot;:
+                ax.plot([r.fold_ci_lo, r.fold_ci_hi], [i - .22, i - .22], color=&quot;gray&quot;, lw=1.2)
+        ax.set_yticks(range(len(items))); ax.set_yticklabels([n for n, _ in items][::-1], fontsize=8)
+        ax.set_xlim(0, 1.02); ax.set_title(f&quot;{ds} ({&#x27;CV pooled&#x27; if proto == &#x27;cv&#x27; else &#x27;official test&#x27;}, n={int(d.n.iloc[0])}, групп={int(d.groups.iloc[0])})&quot;)
+        ax.set_xlabel(&quot;accuracy: толстая линия — 95% group-bootstrap CI; серая — t-интервал по fold&quot;)
+        ax.grid(axis=&quot;x&quot;, alpha=.4)
+    plt.tight_layout(); plt.savefig(FIG / &quot;16_confidence_intervals.png&quot;, dpi=130, bbox_inches=&quot;tight&quot;); plt.close()
+
+
+if __name__ == &quot;__main__&quot;:
+    R, D = main()
+    figure(R)
+    pd.set_option(&quot;display.width&quot;, 220, &quot;display.max_rows&quot;, 300)
+    for ds in (&quot;Kylberg&quot;, &quot;KTH-TIPS2-b&quot;, &quot;DTD&quot;, &quot;Leather&quot;):
+        proto = &quot;fixed&quot; if ds == &quot;DTD&quot; else &quot;cv&quot;
+        d = R[(R.dataset == ds) &amp; (R.protocol == proto) &amp; (((R.method == &quot;lbp+glcm_norm&quot;)) | (R.method == &quot;bright (mean,std)&quot;) | (R.method.isin([&quot;rgb&quot;, &quot;gray_norm&quot;])))]
+        print(f&quot;\n== {ds} [{proto}] accuracy with 95% group-bootstrap CI ==&quot;)
+        print(d.assign(ci=lambda x: x.apply(lambda r: f&quot;[{r.acc_lo:.3f}, {r.acc_hi:.3f}]&quot;, axis=1))[[&quot;family&quot;, &quot;method&quot;, &quot;layer&quot;, &quot;model&quot;, &quot;acc&quot;, &quot;ci&quot;, &quot;f1&quot;, &quot;deff&quot;]].round(3).to_string(index=False))
+    print(&quot;\n== paired differences (cv; DTD fixed) ==&quot;)
+    print(D[(D.protocol == &quot;cv&quot;) | (D.dataset == &quot;DTD&quot;)].round(3).to_string(index=False))
+</code></pre></article>
+      <footer class="footer"><a href="../../../../index.html">Атлас текстур</a><a href="../../../../project.html">Документация проекта</a></footer>
+    </main>
+    
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

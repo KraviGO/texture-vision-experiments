@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="ru" data-root="../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>train.py · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../ui/site.css">
+  <script defer src="../../../ui/search-index.js"></script>
+  <script defer src="../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../../reports/README.html">Результаты экспериментов</a>
+        <a href="../../docs/reference/README.html">Справочники</a>
+        <a href="../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../../reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../sections/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../README.html">Общий код</a><span aria-hidden="true">/</span><a href="index.html">Обучение и извлечение признаков</a></nav><h1 class="page-title">train.py</h1><p class="material-path"><code>shared/lt/train.py</code><a download href="../../../downloads/shared/lt/train.py">Скачать файл</a></p><article class="prose"><pre><code>&quot;&quot;&quot;One experiment = one (dataset, protocol, backbone, head, mode, hyper-parameters, seed) run on the GPU-resident augmentation pipeline.
+
+modes: frozen (backbone fixed, head trained) | ft (everything, backbone lr = lr_bb) | lpft (frozen for `lp_epochs`, then ft) | lora (ViT: LoRA + head).
+Writes one JSON line to runs/&lt;exp&gt;/metrics.jsonl and predictions to runs/&lt;exp&gt;/predictions/&lt;tag&gt;.npz. val is used for model selection; test is stored but only read by final reports.
+&quot;&quot;&quot;
+import argparse, json, math, queue, threading, time
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+from . import data as D
+from . import models as M
+from . import robust as R
+from .checkpoints import E4, T1, checkpoint_path
+from .run_paths import predictions_dir, run_log
+
+ROOT = Path(__file__).resolve().parents[2]
+DEV = &quot;cuda&quot; if torch.cuda.is_available() else &quot;cpu&quot;   # cpu only so that the module can be imported (e.g. by sweep --count) while the GPU is down
+MEAN = torch.tensor([0.485, 0.456, 0.406], device=DEV).view(1, 3, 1, 1)
+STD = torch.tensor([0.229, 0.224, 0.225], device=DEV).view(1, 3, 1, 1)
+
+
+# ---------------------------------------------------------------------------- data
+class Loader:
+    &quot;&quot;&quot;Background-thread batcher over a uint8 memmap; yields (uint8 B x H x W x 3 cuda, labels cuda).&quot;&quot;&quot;
+
+    def __init__(self, mm, y, idx, bs, shuffle, seed=0, drop_last=False, max_batches=0):
+        self.mm, self.y, self.idx, self.bs, self.shuffle, self.drop_last, self.max_batches = mm, y, np.asarray(idx), bs, shuffle, drop_last, max_batches
+        self.rng = np.random.default_rng(seed)
+
+    def __len__(self):
+        n = len(self.idx) // self.bs if self.drop_last else math.ceil(len(self.idx) / self.bs)
+        return min(n, self.max_batches) if self.max_batches else n
+
+    def __iter__(self):
+        order = self.rng.permutation(self.idx) if self.shuffle else self.idx
+        n = len(self)
+        q = queue.Queue(maxsize=4)
+
+        def work():
+            for b in range(n):
+                ii = np.sort(order[b * self.bs:(b + 1) * self.bs])
+                q.put((torch.from_numpy(np.ascontiguousarray(self.mm[ii])).pin_memory(), torch.from_numpy(self.y[ii])))
+            q.put(None)
+        threading.Thread(target=work, daemon=True).start()
+        while (it := q.get()) is not None:
+            yield it[0].to(DEV, non_blocking=True), it[1].to(DEV, non_blocking=True)
+
+
+def to_input(x, variant=&quot;rgb&quot;):
+    &quot;&quot;&quot;uint8 B x H x W x 3 (cuda) -&gt; normalised float B x 3 x H x W.&quot;&quot;&quot;
+    return norm_input(x.permute(0, 3, 1, 2).float() / 255, variant)
+
+
+def norm_input(x, variant=&quot;rgb&quot;):
+    if variant == &quot;gray_norm&quot;:
+        lum = 0.299 * x[:, 0:1] + 0.587 * x[:, 1:2] + 0.114 * x[:, 2:3]
+        return ((lum - lum.mean((2, 3), keepdim=True)) / (lum.std((2, 3), keepdim=True) + 1e-6)).repeat(1, 3, 1, 1)
+    return (x - MEAN) / STD
+
+
+def augment(x, g, crop=224, scale=(1.0, 1.0), photo=False, rot=True, degrade=False):
+    &quot;&quot;&quot;x: uint8 B x 256 x 256 x 3 -&gt; float B x 3 x crop x crop in [0,1].
+    geometry = one affine resample: random location of a window of side c in [scale[0], scale[1]] * 256 (fixed 224 by default -&gt; no resampling),
+    random flip, random rot90 (rot) ; photo = brightness/contrast/saturation/gamma jitter + random grayscale ; degrade = random blur / downscale / noise (robust.degrade).&quot;&quot;&quot;
+    B, H = x.shape[0], x.shape[1]
+    x = x.permute(0, 3, 1, 2).float() / 255
+    u = lambda *s: torch.rand(*s, generator=g, device=&quot;cpu&quot;)
+    c = torch.full((B,), crop / H) if scale == (1.0, 1.0) else scale[0] + (scale[1] - scale[0]) * u(B)
+    cx, cy = (u(B) * 2 - 1) * (1 - c), (u(B) * 2 - 1) * (1 - c)
+    if scale == (1.0, 1.0):   # integer pixel offsets -&gt; pure crop
+        off = (torch.randint(0, H - crop + 1, (B,), generator=g), torch.randint(0, H - crop + 1, (B,), generator=g))
+        cx, cy = (off[0] + crop / 2) / (H / 2) - 1, (off[1] + crop / 2) / (H / 2) - 1
+    th = torch.zeros(B, 2, 3)
+    k = torch.randint(0, 4, (B,), generator=g) if rot else torch.zeros(B, dtype=torch.long)
+    fl = (u(B) &lt; 0.5).float() * 2 - 1
+    ang = k.float() * math.pi / 2
+    th[:, 0, 0], th[:, 0, 1] = torch.cos(ang) * c * fl, -torch.sin(ang) * c
+    th[:, 1, 0], th[:, 1, 1] = torch.sin(ang) * c * fl, torch.cos(ang) * c
+    th[:, 0, 2], th[:, 1, 2] = cx, cy
+    grid = F.affine_grid(th.to(DEV), (B, 3, crop, crop), align_corners=False)
+    x = F.grid_sample(x, grid, mode=&quot;bilinear&quot;, padding_mode=&quot;reflection&quot;, align_corners=False)
+    if photo:
+        r = lambda lo, hi: (lo + (hi - lo) * u(B, 1, 1, 1)).to(DEV)
+        lum = (0.299 * x[:, 0:1] + 0.587 * x[:, 1:2] + 0.114 * x[:, 2:3])
+        x = x * r(0.6, 1.4)                                            # brightness
+        m = x.mean((1, 2, 3), keepdim=True); x = (x - m) * r(0.6, 1.4) + m   # contrast
+        s = r(0.5, 1.5); x = (x - lum) * s + lum                       # saturation
+        x = x.clamp(0, 1) ** r(0.7, 1.4)                               # gamma
+        gray = (u(B, 1, 1, 1) &lt; 0.2).to(DEV)
+        x = torch.where(gray, (0.299 * x[:, 0:1] + 0.587 * x[:, 1:2] + 0.114 * x[:, 2:3]).expand_as(x), x)
+    if degrade: x = R.degrade(x.clamp(0, 1), u)
+    return x.clamp(0, 1)
+
+
+def center(x, crop=224):
+    o = (x.shape[1] - crop) // 2
+    return x[:, o:o + crop, o:o + crop]
+
+
+# ---------------------------------------------------------------------------- metrics
+def metrics(y, p, K):
+    cm = np.bincount(y * K + p, minlength=K * K).reshape(K, K)
+    tp = np.diag(cm); sup = cm.sum(1); pr = cm.sum(0)
+    rec = np.divide(tp, sup, out=np.zeros(K), where=sup &gt; 0); f1 = np.divide(2 * tp, sup + pr, out=np.zeros(K), where=(sup + pr) &gt; 0)
+    m = sup &gt; 0
+    return dict(acc=float(tp.sum() / max(1, cm.sum())), bal_acc=float(rec[m].mean()), macro_f1=float(f1[m].mean()))
+
+
+@torch.no_grad()
+def predict(net, mm, y, idx, variant, bs=128, crop=224, full=False, tta=False, corrupt=None):
+    net.eval(); out = []
+    for xb, _ in Loader(mm, y, idx, bs, False):
+        x = xb if full else center(xb, crop)
+        xf = x.permute(0, 3, 1, 2).float() / 255
+        if corrupt:
+            xf = R.corrupt(xf, corrupt) if corrupt in R.CORRUPTIONS else R.corrupt_extra(xf, corrupt)
+        with torch.autocast(&quot;cuda&quot;, dtype=torch.bfloat16):
+            zs = [z.float() for z in net(norm_input(xf, variant).contiguous(memory_format=torch.channels_last))]
+            if tta:
+                zs = [z.softmax(1) + z2.float().softmax(1) for z, z2 in zip(zs, net(norm_input(xf.flip(3), variant).contiguous(memory_format=torch.channels_last)))]
+        out.append([z.cpu() for z in zs])
+    return [torch.cat([o[h] for o in out]).numpy() for h in range(len(out[0]))]   # one logits array per head
+
+
+# ---------------------------------------------------------------------------- run
+def run(a):
+    t0 = time.time()
+    torch.manual_seed(a.seed); np.random.seed(a.seed)
+    items, P = D.load(a.dataset)
+    pr = P[a.protocol]; y = items.label.values.astype(np.int64); K = int(y.max()) + 1
+    mm = D.images(a.dataset)
+    tr, va, te = pr[&quot;train&quot;], pr[&quot;val&quot;], pr[&quot;test&quot;]
+    if a.train_frac &lt; 1:   # subsample train (tuning on big datasets), stratified by random
+        r = np.random.default_rng(123); tr = np.sort(r.choice(tr, int(len(tr) * a.train_frac), replace=False))
+    heads = a.head.split(&quot;,&quot;)
+    net = M.Net(a.backbone, heads, K, cov_d=a.cov_d, drop=a.drop).to(DEV).to(memory_format=torch.channels_last)
+    bb, head = net.bb, net.heads
+    if a.init:   # domain-pre-trained backbone (shared.lt.pretrain); optionally also the projections of the covariance head
+        ck = torch.load(checkpoint_path(E4, f&quot;{a.init}.pt&quot;), map_location=DEV)
+        print(&quot;init:&quot;, bb.load_state_dict(ck[&quot;bb&quot;], strict=True))
+        if a.init_proj:
+            for h in head:   # load only into heads whose projections have the pre-trained shapes (compare shapes, not a.cov_d: a head spec may set its own d)
+                if not hasattr(h, &quot;proj&quot;): continue
+                sd = h.proj.state_dict()
+                if all(k in ck[&quot;proj&quot;] and ck[&quot;proj&quot;][k].shape == v.shape for k, v in sd.items()): print(&quot;init_proj:&quot;, h.proj.load_state_dict(ck[&quot;proj&quot;]))
+                else: print(f&quot;init_proj: SKIPPED for {type(h).__name__} (projection shapes differ from the pre-trained d={ck[&#x27;args&#x27;][&#x27;d&#x27;]})&quot;)
+    if a.mode == &quot;lora&quot;:
+        M.add_lora(bb, r=a.lora_r, last=a.lora_last); net.to(DEV)
+    # parameter groups
+    def set_phase(phase):
+        for n, p in bb.named_parameters():
+            p.requires_grad = (phase == &quot;ft&quot;) or (phase == &quot;lora&quot; and n.endswith((&quot;.A&quot;, &quot;.B&quot;)))
+        groups = [dict(params=list(head.parameters()), lr=a.lr, weight_decay=a.wd_head)]
+        bp = [p for p in bb.parameters() if p.requires_grad]
+        if bp and a.llrd and phase == &quot;ft&quot; and bb.fam == &quot;cnn&quot;:   # layer-wise lr decay: stem = depth 0, blocks.i = depth i+1; lr = lr_bb * llrd^(top - depth)
+            dep = lambda n: 0 if &quot;.blocks.&quot; not in n else int(n.split(&quot;.blocks.&quot;)[1].split(&quot;.&quot;)[0]) + 1
+            top = max(dep(n) for n, _ in bb.named_parameters())
+            for d_ in range(top + 1):
+                ps = [p for n, p in bb.named_parameters() if p.requires_grad and dep(n) == d_]
+                if ps: groups.append(dict(params=ps, lr=a.lr_bb * a.llrd ** (top - d_), weight_decay=a.wd))
+        elif bp:
+            groups.append(dict(params=bp, lr=a.lr_bb if phase == &quot;ft&quot; else a.lr_lora, weight_decay=a.wd))
+        return groups
+    plan = []   # (phase, epochs)
+    if a.mode == &quot;frozen&quot;: plan = [(&quot;frozen&quot;, a.epochs)]
+    elif a.mode == &quot;ft&quot;: plan = [(&quot;ft&quot;, a.epochs)]
+    elif a.mode == &quot;lpft&quot;: plan = [(&quot;frozen&quot;, a.lp_epochs), (&quot;ft&quot;, a.epochs - a.lp_epochs)]
+    elif a.mode == &quot;lora&quot;: plan = [(&quot;lora&quot;, a.epochs)]
+    hist = []; ep_total = 0
+    nb = len(Loader(mm, y, tr, a.bs, True, drop_last=True, max_batches=a.max_batches))
+    g = torch.Generator().manual_seed(a.seed)
+    best = None
+    for phase, n_ep in plan:
+        groups = set_phase(phase)
+        base_lrs = [gr[&quot;lr&quot;] for gr in groups]
+        opt = torch.optim.AdamW(groups, betas=(0.9, 0.999))
+        total, warm = n_ep * nb, max(1, int(0.05 * n_ep * nb))
+        step = 0
+        for ep in range(n_ep):
+            net.train()
+            if phase == &quot;frozen&quot;:   # untrained backbone stays in eval mode
+                bb.eval()
+            elif a.freeze_bn:
+                for m_ in bb.modules():
+                    if isinstance(m_, torch.nn.modules.batchnorm._BatchNorm): m_.eval()
+            tl = 0.0
+            for xb, yb in Loader(mm, y, tr, a.bs, True, seed=a.seed * 1000 + ep_total, drop_last=True, max_batches=a.max_batches):
+                f = (step + 1) / warm if step &lt; warm else 0.5 * (1 + math.cos(math.pi * (step - warm) / max(1, total - warm)))
+                for gr, bl in zip(opt.param_groups, base_lrs): gr[&quot;lr&quot;] = bl * f
+                x = augment(xb, g, 224, a.scale, a.photo, a.rot, a.degrade).to(DEV)
+                x = to_input((x * 255).round().byte().permute(0, 2, 3, 1), a.variant) if a.variant != &quot;rgb&quot; else (x - MEAN) / STD
+                with torch.autocast(&quot;cuda&quot;, dtype=torch.bfloat16):
+                    if phase in (&quot;frozen&quot;,):
+                        with torch.no_grad():
+                            maps, cls = bb(x.contiguous(memory_format=torch.channels_last))
+                        zs = [h(maps, cls) for h in head]
+                    else:
+                        zs = net(x.contiguous(memory_format=torch.channels_last))
+                loss = sum(F.cross_entropy(z.float(), yb, label_smoothing=a.smooth) for z in zs)
+                opt.zero_grad(set_to_none=True); loss.backward()
+                if a.clip: torch.nn.utils.clip_grad_norm_([p for gr in opt.param_groups for p in gr[&quot;params&quot;]], a.clip)
+                opt.step(); step += 1; tl += loss.item()
+            ep_total += 1
+            rec = dict(epoch=ep_total, loss=tl / max(1, nb))
+            if len(va) and (ep_total % a.eval_every == 0 or ep == n_ep - 1):
+                for h, pv in zip(heads, predict(net, mm, y, va, a.variant)): rec[f&quot;val_acc_{h}&quot; if len(heads) &gt; 1 else &quot;val_acc&quot;] = metrics(y[va], pv.argmax(1), K)[&quot;acc&quot;]
+            hist.append(rec)
+            if a.verbose: print(rec, flush=True)
+    bb_train = sum(p.numel() for p in bb.parameters() if p.requires_grad) / 1e6
+    outs = [dict(tag=a.tag.format(head=h), dataset=a.dataset, protocol=a.protocol, backbone=a.backbone, head=h, mode=a.mode, seed=a.seed, args=dict(vars(a), head=h),
+                 params_m=M.n_params(bb) + M.n_params(head[i]), trainable_m=M.n_params(head[i]) + (M.n_params(bb) if a.mode == &quot;ft&quot; else bb_train),
+                 hist=[{k.replace(f&quot;_{h}&quot;, &quot;&quot;): v for k, v in r.items() if not k.startswith(&quot;val_acc_&quot;) or k == f&quot;val_acc_{h}&quot;} for r in hist], secs=time.time() - t0)
+            for i, h in enumerate(heads)]
+    preds = [dict() for _ in heads]
+    for part, idx in [(k, v) for k, v in pr.items() if k != &quot;train&quot;]:
+        if len(idx):
+            for i, z in enumerate(predict(net, mm, y, idx, a.variant, tta=a.tta)):
+                preds[i][part] = z.argmax(1); preds[i][part + &quot;_idx&quot;] = idx
+                for k, v in metrics(y[idx], preds[i][part], K).items(): outs[i][f&quot;{part}_{k}&quot;] = v
+    if a.robust:   # R4: accuracy of the final model on a held-out part (val by default: test stays sealed) under perturbations; &quot;clean&quot; = same part, no perturbation
+        assert len(heads) == 1
+        te_ = pr[a.robust_on]
+        outs[0][&quot;rob&quot;] = {n: metrics(y[te_], predict(net, mm, y, te_, a.variant, corrupt=n)[0].argmax(1), K)[&quot;acc&quot;] for n in R.CORRUPTIONS}
+        if a.robust_extra: outs[0][&quot;rob_extra&quot;] = {n: metrics(y[te_], predict(net, mm, y, te_, a.variant, corrupt=n)[0].argmax(1), K)[&quot;acc&quot;] for n in R.EXTRA}
+        outs[0][&quot;rob_clean&quot;] = metrics(y[te_], predict(net, mm, y, te_, a.variant)[0].argmax(1), K)[&quot;acc&quot;]
+        if a.dataset == &quot;KTH-TIPS2-b&quot; and a.protocol[0] == &quot;f&quot;:   # R6: transfer to the original KTH-TIPS on the 6 shared classes
+            outs[0][&quot;xdomain_acc&quot;] = xdomain(net, items, a.variant)
+    if a.save_bb:   # T1 (docs/reference/research-log.md section 14): tuned backbone -&gt; frozen bench (ridge on its features); LoRA is merged into the base weights
+        for blk in getattr(bb.net, &quot;blocks&quot;, []):
+            for nm in (&quot;qkv&quot;, &quot;proj&quot;):
+                l = getattr(blk.attn, nm)
+                if isinstance(l, M.LoRALinear):
+                    with torch.no_grad(): l.base.weight += (l.B @ l.A) * l.scale
+                    setattr(blk.attn, nm, l.base)
+        T1.mkdir(parents=True, exist_ok=True)
+        torch.save(bb.net.state_dict(), T1 / f&quot;T{a.tag}_s0.pt&quot;)
+        metadata = dict(base_bb=a.backbone, tag=a.tag, args=vars(a))
+        (T1 / f&quot;T{a.tag}.json&quot;).write_text(json.dumps(metadata))
+    prediction_folder = predictions_dir(a.exp)
+    prediction_folder.mkdir(parents=True, exist_ok=True)
+    metrics_path = run_log(a.exp)
+    for o, pd_ in zip(outs, preds):
+        np.savez_compressed(prediction_folder / f&quot;{o[&#x27;tag&#x27;]}.npz&quot;, **pd_)
+        with metrics_path.open(&quot;a&quot;) as f:
+            f.write(json.dumps(o) + &quot;\n&quot;)
+    return outs[0] if len(outs) == 1 else dict(outs[0], multi=[o[&quot;tag&quot;] for o in outs])
+
+
+@torch.no_grad()
+def xdomain(net, items2b, variant):
+    it, _ = D.load(&quot;KTH-TIPS&quot;); mm = D.images(&quot;KTH-TIPS&quot;)
+    names2b = {c: l for c, l in zip(items2b.cls, items2b.label)}
+    keep = np.flatnonzero(it.cls.isin(R.COMMON).values)
+    ylab = np.array([names2b[c] for c in it.cls.values[keep]]); cols = [names2b[c] for c in R.COMMON]
+    z = predict(net, mm, np.zeros(len(it), np.int64), keep, variant)[0][:, cols]
+    pred = np.array(cols)[z.argmax(1)]
+    return float((pred == ylab).mean())
+
+
+def parser():
+    p = argparse.ArgumentParser()
+    p.add_argument(&quot;--exp&quot;, default=&quot;scratch&quot;); p.add_argument(&quot;--tag&quot;, default=None)
+    p.add_argument(&quot;--dataset&quot;, required=True); p.add_argument(&quot;--protocol&quot;, required=True)
+    p.add_argument(&quot;--backbone&quot;, default=&quot;dinov2_s14&quot;); p.add_argument(&quot;--head&quot;, default=&quot;mean&quot;, help=&quot;comma list of heads: mean,cov&quot;)
+    p.add_argument(&quot;--mode&quot;, default=&quot;frozen&quot;, choices=[&quot;frozen&quot;, &quot;ft&quot;, &quot;lpft&quot;, &quot;lora&quot;])
+    p.add_argument(&quot;--epochs&quot;, type=int, default=20); p.add_argument(&quot;--lp_epochs&quot;, type=int, default=5)
+    p.add_argument(&quot;--bs&quot;, type=int, default=64); p.add_argument(&quot;--lr&quot;, type=float, default=2e-3, help=&quot;head lr&quot;)
+    p.add_argument(&quot;--lr_bb&quot;, type=float, default=5e-5); p.add_argument(&quot;--lr_lora&quot;, type=float, default=5e-4)
+    p.add_argument(&quot;--wd&quot;, type=float, default=0.05); p.add_argument(&quot;--wd_head&quot;, type=float, default=1e-3)
+    p.add_argument(&quot;--smooth&quot;, type=float, default=0.1); p.add_argument(&quot;--drop&quot;, type=float, default=0.0); p.add_argument(&quot;--clip&quot;, type=float, default=1.0)
+    p.add_argument(&quot;--cov_d&quot;, type=int, default=48); p.add_argument(&quot;--lora_r&quot;, type=int, default=8); p.add_argument(&quot;--lora_last&quot;, type=int, default=None)
+    p.add_argument(&quot;--variant&quot;, default=&quot;rgb&quot;, choices=[&quot;rgb&quot;, &quot;gray_norm&quot;])
+    p.add_argument(&quot;--scale&quot;, type=float, nargs=2, default=(1.0, 1.0)); p.add_argument(&quot;--photo&quot;, action=&quot;store_true&quot;); p.add_argument(&quot;--no_rot&quot;, dest=&quot;rot&quot;, action=&quot;store_false&quot;)
+    p.add_argument(&quot;--init&quot;, default=None); p.add_argument(&quot;--init_proj&quot;, action=&quot;store_true&quot;); p.add_argument(&quot;--robust&quot;, action=&quot;store_true&quot;); p.add_argument(&quot;--robust_on&quot;, default=&quot;val&quot;, choices=[&quot;val&quot;, &quot;test&quot;]); p.add_argument(&quot;--freeze_bn&quot;, action=&quot;store_true&quot;); p.add_argument(&quot;--degrade&quot;, action=&quot;store_true&quot;); p.add_argument(&quot;--llrd&quot;, type=float, default=0.0); p.add_argument(&quot;--robust_extra&quot;, action=&quot;store_true&quot;); p.add_argument(&quot;--tta&quot;, action=&quot;store_true&quot;)
+    p.add_argument(&quot;--train_frac&quot;, type=float, default=1.0); p.add_argument(&quot;--max_batches&quot;, type=int, default=0)
+    p.add_argument(&quot;--eval_every&quot;, type=int, default=5); p.add_argument(&quot;--seed&quot;, type=int, default=0)
+    p.add_argument(&quot;--save_feats&quot;, action=&quot;store_true&quot;); p.add_argument(&quot;--save_bb&quot;, action=&quot;store_true&quot;); p.add_argument(&quot;--verbose&quot;, action=&quot;store_true&quot;)
+    return p
+
+
+if __name__ == &quot;__main__&quot;:
+    a = parser().parse_args(); a.scale = tuple(a.scale)
+    a.tag = a.tag or f&quot;{a.exp}__{a.dataset}__{a.protocol}__{a.backbone}__{{head}}__{a.mode}__s{a.seed}&quot;
+    r = run(a)
+    print(json.dumps({k: v for k, v in r.items() if k not in (&quot;args&quot;, &quot;hist&quot;)}))
+</code></pre></article>
+      <footer class="footer"><a href="../../../index.html">Атлас текстур</a><a href="../../../project.html">Документация проекта</a></footer>
+    </main>
+    
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

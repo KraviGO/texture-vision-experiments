@@ -1,0 +1,1043 @@
+<!doctype html>
+<html lang="ru" data-root="../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>Итоговая оценка на тесте с фиксированными весами сети · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../ui/site.css">
+  <script defer src="../../../ui/search-index.js"></script>
+  <script defer src="../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../README.html">Результаты экспериментов</a>
+        <a href="../../docs/reference/README.html">Справочники</a>
+        <a href="../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../README.html" aria-current="location"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../sections/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../README.html">Результаты экспериментов</a><span aria-hidden="true">/</span><a href="README.html">Итоговый тест</a></nav><h1 class="page-title">Итоговая оценка на тесте с фиксированными весами сети</h1><article class="prose"><p>Исходные измерения находятся в <a href="results.csv.html">results.csv</a>, сводку строит <a href="../../sections/05_final/scripts/make_final_report.py.html">генератор отчёта</a>. Конфигурация с усреднением выбрана на val до этого запуска (<code>docs/reference/research-log.md</code> §15.14); классификатор обучается на train + val каждого протокола, оценка — на test. DTD — 10 сплитов, FMD — 10, KTH-TIPS2-b — 4 фолда «3 образца → 4-й» (стандарт литературы) и отдельно «1 образец → 3» (строка «1 обр.», в среднее не входит), Leather — 5 фолдов (<code>gray_norm</code>), MINC-2500 — 5 сплитов (полные данные), GTOS-Mobile — официальный сплит (полные данные). <code>mean6</code> — среднее по 6 основным датасетам. GFLOPs — на изображение (5 видов для <code>c+q</code>).</p>
+<p>Усиленный зонд <code>probeW</code> посчитан частично. Актуальное покрытие и ограничения описаны в <a href="../../../08-status.html#082-%D1%83%D1%81%D0%B8%D0%BB%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9-%D0%B7%D0%BE%D0%BD%D0%B4-%D0%B8-%D0%BF%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%BA%D0%B0-lr">главе об открытых проверках</a>.</p>
+<p>Имена строк в таблицах совпадают с полем <code>pipe</code> в CSV. <code>ours</code> — усреднение признаков целого кадра и квадрантов (<code>c+q</code>), <code>v31</code> — их склейка в один вектор (<code>c&amp;q</code>), <code>probe</code> — стандартный линейный зонд.</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>pipe</th>
+<th>DTD</th>
+<th>FMD</th>
+<th>KTH-TIPS2-b</th>
+<th>Leather</th>
+<th>MINC-2500</th>
+<th>GTOS-Mobile</th>
+<th>KTH-TIPS2-b (1 обр.)</th>
+<th>mean6</th>
+<th>params_M</th>
+<th>GFLOPs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>v31_dinov3_sp16</td>
+<td>84.4</td>
+<td>93.8</td>
+<td>92.8</td>
+<td>95.6</td>
+<td>83.5</td>
+<td>95.8</td>
+<td>84.8</td>
+<td>91.0</td>
+<td>28.7</td>
+<td>30.5</td>
+</tr>
+<tr>
+<td>v31_eupe_cnxt</td>
+<td>83.4</td>
+<td>93.6</td>
+<td>91.0</td>
+<td>94.8</td>
+<td>84.9</td>
+<td>97.3</td>
+<td>83.7</td>
+<td>90.8</td>
+<td>27.8</td>
+<td>22.5</td>
+</tr>
+<tr>
+<td>v31_dinov2_s14</td>
+<td>84.2</td>
+<td>91.9</td>
+<td>91.8</td>
+<td>96.0</td>
+<td>84.0</td>
+<td>96.6</td>
+<td>83.7</td>
+<td>90.8</td>
+<td>22.1</td>
+<td>30.5</td>
+</tr>
+<tr>
+<td>v31_eupe_s16</td>
+<td>84.1</td>
+<td>93.7</td>
+<td>89.0</td>
+<td>94.6</td>
+<td>83.7</td>
+<td>95.9</td>
+<td>82.0</td>
+<td>90.2</td>
+<td>21.6</td>
+<td>23.5</td>
+</tr>
+<tr>
+<td>ours_dinov3_sp16</td>
+<td>84.1</td>
+<td>93.6</td>
+<td>92.9</td>
+<td>94.2</td>
+<td>76.0</td>
+<td>96.6</td>
+<td>84.8</td>
+<td>89.6</td>
+<td>28.7</td>
+<td>30.5</td>
+</tr>
+<tr>
+<td>ablB_noms_eupe_cnxt</td>
+<td>81.5</td>
+<td>92.5</td>
+<td>91.4</td>
+<td>93.3</td>
+<td>80.6</td>
+<td>96.4</td>
+<td>84.7</td>
+<td>89.3</td>
+<td>27.8</td>
+<td>4.5</td>
+</tr>
+<tr>
+<td>ablC_simple_dinov3_sp16</td>
+<td>83.8</td>
+<td>92.5</td>
+<td>93.1</td>
+<td>94.5</td>
+<td>75.1</td>
+<td>96.6</td>
+<td>85.2</td>
+<td>89.3</td>
+<td>28.7</td>
+<td>30.5</td>
+</tr>
+<tr>
+<td>ours_dinov2_s14</td>
+<td>84.2</td>
+<td>91.5</td>
+<td>91.3</td>
+<td>94.7</td>
+<td>76.8</td>
+<td>96.3</td>
+<td>83.4</td>
+<td>89.1</td>
+<td>22.1</td>
+<td>30.5</td>
+</tr>
+<tr>
+<td>ours_eupe_cnxt</td>
+<td>83.4</td>
+<td>93.3</td>
+<td>90.3</td>
+<td>93.6</td>
+<td>77.5</td>
+<td>96.3</td>
+<td>84.2</td>
+<td>89.1</td>
+<td>27.8</td>
+<td>22.5</td>
+</tr>
+<tr>
+<td>ablB_noms_dinov3_sp16</td>
+<td>82.7</td>
+<td>92.0</td>
+<td>92.2</td>
+<td>93.4</td>
+<td>77.0</td>
+<td>96.4</td>
+<td>84.2</td>
+<td>88.9</td>
+<td>28.7</td>
+<td>6.1</td>
+</tr>
+<tr>
+<td>ablC_simple_eupe_cnxt</td>
+<td>83.1</td>
+<td>93.5</td>
+<td>89.1</td>
+<td>93.3</td>
+<td>77.0</td>
+<td>96.4</td>
+<td>83.0</td>
+<td>88.7</td>
+<td>27.8</td>
+<td>22.5</td>
+</tr>
+<tr>
+<td>ours_eupe_s16</td>
+<td>84.0</td>
+<td>93.5</td>
+<td>87.4</td>
+<td>94.0</td>
+<td>76.6</td>
+<td>97.0</td>
+<td>81.5</td>
+<td>88.7</td>
+<td>21.6</td>
+<td>23.5</td>
+</tr>
+<tr>
+<td>ablA_ridgeprobe_eupe_cnxt</td>
+<td>81.5</td>
+<td>93.4</td>
+<td>90.2</td>
+<td>93.5</td>
+<td>77.2</td>
+<td>96.3</td>
+<td>81.5</td>
+<td>88.7</td>
+<td>27.8</td>
+<td>4.5</td>
+</tr>
+<tr>
+<td>ablA_ridgeprobe_dinov3_sp16</td>
+<td>82.5</td>
+<td>92.7</td>
+<td>89.1</td>
+<td>94.0</td>
+<td>75.6</td>
+<td>95.0</td>
+<td>82.1</td>
+<td>88.2</td>
+<td>28.7</td>
+<td>6.1</td>
+</tr>
+<tr>
+<td>probe_eupe_cnxt</td>
+<td>80.6</td>
+<td>93.5</td>
+<td>91.2</td>
+<td>88.3</td>
+<td>72.4</td>
+<td>92.1</td>
+<td>82.7</td>
+<td>86.3</td>
+<td>27.8</td>
+<td>4.5</td>
+</tr>
+<tr>
+<td>probeTTA_eupe_cnxt</td>
+<td>81.8</td>
+<td>93.8</td>
+<td>90.4</td>
+<td>87.5</td>
+<td>72.3</td>
+<td>91.5</td>
+<td>83.0</td>
+<td>86.2</td>
+<td>27.8</td>
+<td>22.5</td>
+</tr>
+<tr>
+<td>probeTTA_dinov3_sp16</td>
+<td>81.6</td>
+<td>93.7</td>
+<td>92.1</td>
+<td>89.4</td>
+<td>71.2</td>
+<td>88.3</td>
+<td>84.4</td>
+<td>86.1</td>
+<td>28.7</td>
+<td>30.5</td>
+</tr>
+<tr>
+<td>probe_dinov2_s14</td>
+<td>79.4</td>
+<td>90.4</td>
+<td>92.6</td>
+<td>90.0</td>
+<td>69.2</td>
+<td>91.4</td>
+<td>83.3</td>
+<td>85.5</td>
+<td>22.1</td>
+<td>6.1</td>
+</tr>
+<tr>
+<td>probe_dinov3_sp16</td>
+<td>80.4</td>
+<td>92.7</td>
+<td>92.0</td>
+<td>88.7</td>
+<td>70.2</td>
+<td>88.3</td>
+<td>84.2</td>
+<td>85.4</td>
+<td>28.7</td>
+<td>6.1</td>
+</tr>
+<tr>
+<td>probe_eupe_s16</td>
+<td>80.2</td>
+<td>92.2</td>
+<td>89.1</td>
+<td>87.9</td>
+<td>70.8</td>
+<td>89.7</td>
+<td>80.6</td>
+<td>85.0</td>
+<td>21.6</td>
+<td>4.7</td>
+</tr>
+<tr>
+<td>probeW_dinov3_sp16</td>
+<td>82.4</td>
+<td>92.7</td>
+<td>91.3</td>
+<td>93.3</td>
+<td>75.5</td>
+<td></td>
+<td>84.6</td>
+<td></td>
+<td>28.7</td>
+<td>6.1</td>
+</tr>
+<tr>
+<td>ref_l16</td>
+<td>86.8</td>
+<td>97.6</td>
+<td>96.3</td>
+<td>96.3</td>
+<td></td>
+<td></td>
+<td>87.4</td>
+<td></td>
+<td>303.1</td>
+<td>62.8</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="наш-пайплайн-против-стандартного-линейного-зонда-на-том-же-бэкбоне">Наш пайплайн против стандартного линейного зонда на том же бэкбоне</h2>
+<p><code>ours</code> − <code>probe</code>, п.п. Зонд: CLS + mean последних 4 блоков (у CNN — mean 4 стадий), логистическая регрессия (C по CV на train), один вид 224 px. Наш пайплайн дороже в 5 раз (5 видов). Пары — (датасет × сплит), KTH «1 обр.» исключён; Уилкоксон, поправка Холма по бэкбонам.</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>backbone</th>
+<th>pairs</th>
+<th>mean_gain_pp</th>
+<th>wins</th>
+<th>datasets</th>
+<th>wilcoxon_p</th>
+<th>Δ DTD</th>
+<th>Δ FMD</th>
+<th>Δ GTOS-Mobile</th>
+<th>Δ KTH-TIPS2-b</th>
+<th>Δ Leather</th>
+<th>Δ MINC-2500</th>
+<th>holm_p</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>dinov3_sp16</td>
+<td>35</td>
+<td>3.25</td>
+<td>6</td>
+<td>6</td>
+<td>2.2e-08</td>
+<td>3.71</td>
+<td>0.88</td>
+<td>8.34</td>
+<td>0.86</td>
+<td>5.47</td>
+<td>5.74</td>
+<td>8.6e-08</td>
+</tr>
+<tr>
+<td>eupe_cnxt</td>
+<td>35</td>
+<td>2.25</td>
+<td>4</td>
+<td>6</td>
+<td>1.2e-04</td>
+<td>2.78</td>
+<td>-0.18</td>
+<td>4.24</td>
+<td>-0.84</td>
+<td>5.25</td>
+<td>5.13</td>
+<td>1.2e-04</td>
+</tr>
+<tr>
+<td>dinov2_s14</td>
+<td>35</td>
+<td>3.44</td>
+<td>5</td>
+<td>6</td>
+<td>2.7e-05</td>
+<td>4.83</td>
+<td>1.08</td>
+<td>4.86</td>
+<td>-1.28</td>
+<td>4.67</td>
+<td>7.63</td>
+<td>5.3e-05</td>
+</tr>
+<tr>
+<td>eupe_s16</td>
+<td>35</td>
+<td>3.17</td>
+<td>5</td>
+<td>6</td>
+<td>7.2e-06</td>
+<td>3.74</td>
+<td>1.32</td>
+<td>7.29</td>
+<td>-1.70</td>
+<td>6.11</td>
+<td>5.84</td>
+<td>2.2e-05</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="при-равных-gflops-наш-пайплайн-против-зонда-с-теми-же-5-видами">При равных GFLOPs: наш пайплайн против зонда с теми же 5 видами</h2>
+<p><code>ours</code> − <code>probeTTA</code>, п.п. Зонд с тем же мультикропом (признаки целого кадра и 4 квадрантов усредняются) — одинаковая стоимость, разница только в признаках и классификаторе. Пары — (датасет × сплит), KTH «1 обр.» исключён; Уилкоксон, поправка Холма по бэкбонам.</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>backbone</th>
+<th>pairs</th>
+<th>mean_gain_pp</th>
+<th>wins</th>
+<th>datasets</th>
+<th>wilcoxon_p</th>
+<th>Δ DTD</th>
+<th>Δ FMD</th>
+<th>Δ GTOS-Mobile</th>
+<th>Δ KTH-TIPS2-b</th>
+<th>Δ Leather</th>
+<th>Δ MINC-2500</th>
+<th>holm_p</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>dinov3_sp16</td>
+<td>35</td>
+<td>2.36</td>
+<td>5</td>
+<td>6</td>
+<td>2.9e-06</td>
+<td>2.50</td>
+<td>-0.14</td>
+<td>8.33</td>
+<td>0.78</td>
+<td>4.78</td>
+<td>4.75</td>
+<td>5.8e-06</td>
+</tr>
+<tr>
+<td>eupe_cnxt</td>
+<td>35</td>
+<td>2.04</td>
+<td>4</td>
+<td>6</td>
+<td>5.4e-04</td>
+<td>1.53</td>
+<td>-0.48</td>
+<td>4.83</td>
+<td>-0.06</td>
+<td>6.06</td>
+<td>5.21</td>
+<td>5.4e-04</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="при-равных-gflops-наш-набор-признаков-на-одном-виде-против-зонда">При равных GFLOPs: наш набор признаков на одном виде против зонда</h2>
+<p><code>ablB_noms</code> − <code>probe</code>, п.п. Один вид 224 px у обоих; разница — признаки (CLS + mean + std + ковариация 5 уровней) и ridge вместо LR. Пары — (датасет × сплит), KTH «1 обр.» исключён; Уилкоксон, поправка Холма по бэкбонам.</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>backbone</th>
+<th>pairs</th>
+<th>mean_gain_pp</th>
+<th>wins</th>
+<th>datasets</th>
+<th>wilcoxon_p</th>
+<th>Δ DTD</th>
+<th>Δ FMD</th>
+<th>Δ GTOS-Mobile</th>
+<th>Δ KTH-TIPS2-b</th>
+<th>Δ Leather</th>
+<th>Δ MINC-2500</th>
+<th>holm_p</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>dinov3_sp16</td>
+<td>35</td>
+<td>2.31</td>
+<td>5</td>
+<td>6</td>
+<td>3.1e-04</td>
+<td>2.24</td>
+<td>-0.76</td>
+<td>8.16</td>
+<td>0.15</td>
+<td>4.67</td>
+<td>6.78</td>
+<td>6.2e-04</td>
+</tr>
+<tr>
+<td>eupe_cnxt</td>
+<td>35</td>
+<td>2.03</td>
+<td>5</td>
+<td>6</td>
+<td>8.6e-03</td>
+<td>0.96</td>
+<td>-0.96</td>
+<td>4.25</td>
+<td>0.21</td>
+<td>5.00</td>
+<td>8.18</td>
+<td>8.6e-03</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="склейка-cq-и-усреднение-cq">Склейка <code>c&amp;q</code> и усреднение <code>c+q</code></h2>
+<p><code>v31</code> − <code>ours</code>, п.п. Выбрано на val (S12, <code>docs/reference/research-log.md</code> §15.16) <strong>после</strong> первого просмотра теста с усреднением. Склейку оценивали на том же тесте как исследовательский вариант. Стоимость одинаковая. Пары — (датасет × сплит), KTH «1 обр.» исключён; Уилкоксон, поправка Холма по бэкбонам.</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>backbone</th>
+<th>pairs</th>
+<th>mean_gain_pp</th>
+<th>wins</th>
+<th>datasets</th>
+<th>wilcoxon_p</th>
+<th>Δ DTD</th>
+<th>Δ FMD</th>
+<th>Δ GTOS-Mobile</th>
+<th>Δ KTH-TIPS2-b</th>
+<th>Δ Leather</th>
+<th>Δ MINC-2500</th>
+<th>holm_p</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>dinov3_sp16</td>
+<td>35</td>
+<td>1.40</td>
+<td>4</td>
+<td>6</td>
+<td>1.9e-04</td>
+<td>0.27</td>
+<td>0.24</td>
+<td>-0.81</td>
+<td>-0.04</td>
+<td>1.47</td>
+<td>7.53</td>
+<td>5.8e-04</td>
+</tr>
+<tr>
+<td>eupe_cnxt</td>
+<td>35</td>
+<td>1.40</td>
+<td>6</td>
+<td>6</td>
+<td>7.9e-05</td>
+<td>0.01</td>
+<td>0.28</td>
+<td>0.99</td>
+<td>0.61</td>
+<td>1.22</td>
+<td>7.34</td>
+<td>3.2e-04</td>
+</tr>
+<tr>
+<td>dinov2_s14</td>
+<td>35</td>
+<td>1.38</td>
+<td>6</td>
+<td>6</td>
+<td>1.8e-03</td>
+<td>0.02</td>
+<td>0.36</td>
+<td>0.31</td>
+<td>0.48</td>
+<td>1.33</td>
+<td>7.14</td>
+<td>3.6e-03</td>
+</tr>
+<tr>
+<td>eupe_s16</td>
+<td>35</td>
+<td>1.34</td>
+<td>5</td>
+<td>6</td>
+<td>3.5e-03</td>
+<td>0.14</td>
+<td>0.18</td>
+<td>-1.04</td>
+<td>1.64</td>
+<td>0.56</td>
+<td>7.06</td>
+<td>3.6e-03</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="склейка-признаков-и-стандартный-линейный-зонд">Склейка признаков и стандартный линейный зонд</h2>
+<p><code>v31</code> − <code>probe</code>, п.п.  Пары — (датасет × сплит), KTH «1 обр.» исключён; Уилкоксон, поправка Холма по бэкбонам.</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>backbone</th>
+<th>pairs</th>
+<th>mean_gain_pp</th>
+<th>wins</th>
+<th>datasets</th>
+<th>wilcoxon_p</th>
+<th>Δ DTD</th>
+<th>Δ FMD</th>
+<th>Δ GTOS-Mobile</th>
+<th>Δ KTH-TIPS2-b</th>
+<th>Δ Leather</th>
+<th>Δ MINC-2500</th>
+<th>holm_p</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>dinov3_sp16</td>
+<td>35</td>
+<td>4.65</td>
+<td>6</td>
+<td>6</td>
+<td>1.2e-06</td>
+<td>3.98</td>
+<td>1.12</td>
+<td>7.53</td>
+<td>0.82</td>
+<td>6.94</td>
+<td>13.27</td>
+<td>5.0e-06</td>
+</tr>
+<tr>
+<td>eupe_cnxt</td>
+<td>35</td>
+<td>3.66</td>
+<td>5</td>
+<td>6</td>
+<td>2.0e-05</td>
+<td>2.79</td>
+<td>0.10</td>
+<td>5.23</td>
+<td>-0.23</td>
+<td>6.47</td>
+<td>12.47</td>
+<td>2.0e-05</td>
+</tr>
+<tr>
+<td>dinov2_s14</td>
+<td>35</td>
+<td>4.82</td>
+<td>5</td>
+<td>6</td>
+<td>5.7e-06</td>
+<td>4.85</td>
+<td>1.44</td>
+<td>5.18</td>
+<td>-0.80</td>
+<td>6.00</td>
+<td>14.77</td>
+<td>1.1e-05</td>
+</tr>
+<tr>
+<td>eupe_s16</td>
+<td>35</td>
+<td>4.50</td>
+<td>5</td>
+<td>6</td>
+<td>1.9e-06</td>
+<td>3.87</td>
+<td>1.50</td>
+<td>6.25</td>
+<td>-0.06</td>
+<td>6.67</td>
+<td>12.90</td>
+<td>5.6e-06</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="наш-пайплайн-против-усиленного-зонда-lr-с-широкой-сеткой-λ">Наш пайплайн против усиленного зонда (LR с широкой сеткой λ)</h2>
+<p><code>ours</code> − <code>probeW</code>, п.п. Проверка силы базовой линии (<code>docs/reference/research-log.md</code> §16.6): у LR зонда сетка λ 1e-4…1e-2 недообучает Leather; <code>probeW</code> — сетка 1e-7…1e-1, 400 / 1500 итераций L-BFGS (выбор по val). Пары — (датасет × сплит), KTH «1 обр.» исключён; Уилкоксон, поправка Холма по бэкбонам.</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>backbone</th>
+<th>pairs</th>
+<th>mean_gain_pp</th>
+<th>wins</th>
+<th>datasets</th>
+<th>wilcoxon_p</th>
+<th>Δ DTD</th>
+<th>Δ FMD</th>
+<th>Δ KTH-TIPS2-b</th>
+<th>Δ Leather</th>
+<th>Δ MINC-2500</th>
+<th>holm_p</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>dinov3_sp16</td>
+<td>34</td>
+<td>1.15</td>
+<td>5</td>
+<td>5</td>
+<td>2.0e-07</td>
+<td>1.74</td>
+<td>0.86</td>
+<td>1.60</td>
+<td>0.83</td>
+<td>0.48</td>
+<td>2.0e-07</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="склейка-признаков-и-усиленный-линейный-зонд">Склейка признаков и усиленный линейный зонд</h2>
+<p><code>v31</code> − <code>probeW</code>, п.п.  Пары — (датасет × сплит), KTH «1 обр.» исключён; Уилкоксон, поправка Холма по бэкбонам.</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>backbone</th>
+<th>pairs</th>
+<th>mean_gain_pp</th>
+<th>wins</th>
+<th>datasets</th>
+<th>wilcoxon_p</th>
+<th>Δ DTD</th>
+<th>Δ FMD</th>
+<th>Δ KTH-TIPS2-b</th>
+<th>Δ Leather</th>
+<th>Δ MINC-2500</th>
+<th>holm_p</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>dinov3_sp16</td>
+<td>34</td>
+<td>2.62</td>
+<td>5</td>
+<td>5</td>
+<td>8.1e-07</td>
+<td>2.01</td>
+<td>1.10</td>
+<td>1.56</td>
+<td>2.31</td>
+<td>8.01</td>
+<td>8.1e-07</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="абляции-тот-же-бэкбон">Абляции (тот же бэкбон)</h2>
+<p><code>ablA</code> — тот же зонд, но ridge вместо LR; <code>ablB</code> — наш набор признаков без мультикропа; <code>ablC</code> — мультикроп, но только mean + std (без CLS и ковариации); <code>probeTTA</code> — зонд с теми же 5 видами.</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>pipe</th>
+<th>DTD</th>
+<th>FMD</th>
+<th>KTH-TIPS2-b</th>
+<th>Leather</th>
+<th>MINC-2500</th>
+<th>GTOS-Mobile</th>
+<th>KTH-TIPS2-b (1 обр.)</th>
+<th>mean6</th>
+<th>params_M</th>
+<th>GFLOPs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ours_dinov3_sp16</td>
+<td>84.1</td>
+<td>93.6</td>
+<td>92.9</td>
+<td>94.2</td>
+<td>76.0</td>
+<td>96.6</td>
+<td>84.8</td>
+<td>89.6</td>
+<td>28.7</td>
+<td>30.5</td>
+</tr>
+<tr>
+<td>ablB_noms_eupe_cnxt</td>
+<td>81.5</td>
+<td>92.5</td>
+<td>91.4</td>
+<td>93.3</td>
+<td>80.6</td>
+<td>96.4</td>
+<td>84.7</td>
+<td>89.3</td>
+<td>27.8</td>
+<td>4.5</td>
+</tr>
+<tr>
+<td>ablC_simple_dinov3_sp16</td>
+<td>83.8</td>
+<td>92.5</td>
+<td>93.1</td>
+<td>94.5</td>
+<td>75.1</td>
+<td>96.6</td>
+<td>85.2</td>
+<td>89.3</td>
+<td>28.7</td>
+<td>30.5</td>
+</tr>
+<tr>
+<td>ours_eupe_cnxt</td>
+<td>83.4</td>
+<td>93.3</td>
+<td>90.3</td>
+<td>93.6</td>
+<td>77.5</td>
+<td>96.3</td>
+<td>84.2</td>
+<td>89.1</td>
+<td>27.8</td>
+<td>22.5</td>
+</tr>
+<tr>
+<td>ablB_noms_dinov3_sp16</td>
+<td>82.7</td>
+<td>92.0</td>
+<td>92.2</td>
+<td>93.4</td>
+<td>77.0</td>
+<td>96.4</td>
+<td>84.2</td>
+<td>88.9</td>
+<td>28.7</td>
+<td>6.1</td>
+</tr>
+<tr>
+<td>ablC_simple_eupe_cnxt</td>
+<td>83.1</td>
+<td>93.5</td>
+<td>89.1</td>
+<td>93.3</td>
+<td>77.0</td>
+<td>96.4</td>
+<td>83.0</td>
+<td>88.7</td>
+<td>27.8</td>
+<td>22.5</td>
+</tr>
+<tr>
+<td>ablA_ridgeprobe_eupe_cnxt</td>
+<td>81.5</td>
+<td>93.4</td>
+<td>90.2</td>
+<td>93.5</td>
+<td>77.2</td>
+<td>96.3</td>
+<td>81.5</td>
+<td>88.7</td>
+<td>27.8</td>
+<td>4.5</td>
+</tr>
+<tr>
+<td>ablA_ridgeprobe_dinov3_sp16</td>
+<td>82.5</td>
+<td>92.7</td>
+<td>89.1</td>
+<td>94.0</td>
+<td>75.6</td>
+<td>95.0</td>
+<td>82.1</td>
+<td>88.2</td>
+<td>28.7</td>
+<td>6.1</td>
+</tr>
+<tr>
+<td>probe_eupe_cnxt</td>
+<td>80.6</td>
+<td>93.5</td>
+<td>91.2</td>
+<td>88.3</td>
+<td>72.4</td>
+<td>92.1</td>
+<td>82.7</td>
+<td>86.3</td>
+<td>27.8</td>
+<td>4.5</td>
+</tr>
+<tr>
+<td>probeTTA_eupe_cnxt</td>
+<td>81.8</td>
+<td>93.8</td>
+<td>90.4</td>
+<td>87.5</td>
+<td>72.3</td>
+<td>91.5</td>
+<td>83.0</td>
+<td>86.2</td>
+<td>27.8</td>
+<td>22.5</td>
+</tr>
+<tr>
+<td>probeTTA_dinov3_sp16</td>
+<td>81.6</td>
+<td>93.7</td>
+<td>92.1</td>
+<td>89.4</td>
+<td>71.2</td>
+<td>88.3</td>
+<td>84.4</td>
+<td>86.1</td>
+<td>28.7</td>
+<td>30.5</td>
+</tr>
+<tr>
+<td>probe_dinov3_sp16</td>
+<td>80.4</td>
+<td>92.7</td>
+<td>92.0</td>
+<td>88.7</td>
+<td>70.2</td>
+<td>88.3</td>
+<td>84.2</td>
+<td>85.4</td>
+<td>28.7</td>
+<td>6.1</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="устойчивость-к-12-искажениям-val-ridge-sections06_open_checksscriptsfbench_s8_robustpy">Устойчивость к 12 искажениям (VAL, ridge; <code>sections/06_open_checks/scripts/fbench_s8_robust.py</code>)</h2>
+<p>Классификатор обучен на чистых train-признаках, применяется к искажённым val-картинкам (яркость, контраст, гамма ±, сдвиг цвета, размытие, шум, поворот 30°, зум 1.5, даунсэмплинг 0.5). Среднее по DTD, FMD, KTH-TIPS2-b, Leather. mCA — средняя точность по искажениям.</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>bb</th>
+<th>cfg</th>
+<th>clean</th>
+<th>mCA (12 искажений)</th>
+<th>падение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>dinov2_s14</td>
+<td>c · all:mean+std</td>
+<td>87.2</td>
+<td>81.0</td>
+<td>6.2</td>
+</tr>
+<tr>
+<td>dinov2_s14</td>
+<td>c · last4:cls+mean</td>
+<td>87.1</td>
+<td>80.8</td>
+<td>6.3</td>
+</tr>
+<tr>
+<td>dinov3_sp16</td>
+<td>c · all:cls+mean+std+cov</td>
+<td>88.8</td>
+<td>81.9</td>
+<td>6.9</td>
+</tr>
+<tr>
+<td>dinov3_sp16</td>
+<td>c · all:mean+std</td>
+<td>88.4</td>
+<td>82.7</td>
+<td>5.7</td>
+</tr>
+<tr>
+<td>dinov3_sp16</td>
+<td>c · last4:cls+mean</td>
+<td>88.3</td>
+<td>81.7</td>
+<td>6.7</td>
+</tr>
+<tr>
+<td>eupe_cnxt</td>
+<td>c · all:cls+mean+std+cov</td>
+<td>88.5</td>
+<td>79.3</td>
+<td>9.2</td>
+</tr>
+<tr>
+<td>eupe_cnxt</td>
+<td>c · all:mean+std</td>
+<td>88.3</td>
+<td>78.7</td>
+<td>9.6</td>
+</tr>
+<tr>
+<td>eupe_cnxt</td>
+<td>c · last4:cls+mean</td>
+<td>88.2</td>
+<td>78.0</td>
+<td>10.1</td>
+</tr>
+<tr>
+<td>eupe_s16</td>
+<td>c · all:mean+std</td>
+<td>87.9</td>
+<td>79.9</td>
+<td>8.0</td>
+</tr>
+<tr>
+<td>eupe_s16</td>
+<td>c · last4:cls+mean</td>
+<td>88.0</td>
+<td>77.4</td>
+<td>10.7</td>
+</tr>
+</tbody>
+</table></div>
+</article>
+      <footer class="footer"><a href="../../../index.html">Атлас текстур</a><a href="../../../project.html">Документация проекта</a></footer>
+    </main>
+    <aside class="toc"><nav aria-label="На этой странице"><p>На этой странице</p><a href="#наш-пайплайн-против-стандартного-линейного-зонда-на-том-же-бэкбоне">Наш пайплайн против стандартного линейного зонда на том же бэкбоне</a><a href="#при-равных-gflops-наш-пайплайн-против-зонда-с-теми-же-5-видами">При равных GFLOPs: наш пайплайн против зонда с теми же 5 видами</a><a href="#при-равных-gflops-наш-набор-признаков-на-одном-виде-против-зонда">При равных GFLOPs: наш набор признаков на одном виде против зонда</a><a href="#склейка-cq-и-усреднение-cq">Склейка `c&amp;q` и усреднение `c+q`</a><a href="#склейка-признаков-и-стандартный-линейный-зонд">Склейка признаков и стандартный линейный зонд</a><a href="#наш-пайплайн-против-усиленного-зонда-lr-с-широкой-сеткой-λ">Наш пайплайн против усиленного зонда (LR с широкой сеткой λ)</a><a href="#склейка-признаков-и-усиленный-линейный-зонд">Склейка признаков и усиленный линейный зонд</a><a href="#абляции-тот-же-бэкбон">Абляции (тот же бэкбон)</a><a href="#устойчивость-к-12-искажениям-val-ridge-sections06_open_checksscriptsfbench_s8_robustpy">Устойчивость к 12 искажениям (VAL, ridge; `sections/06_open_checks/scripts/fbench_s8_robust.py`)</a></nav></aside>
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<div class="map-toolbar">
+  <label>Слой
+    <select id="doc-layer">
+      <option value="source">Основная документация</option>
+      <option value="snapshot">Снимок сайта</option>
+      <option value="all">Все Markdown-файлы</option>
+    </select>
+  </label>
+  <label>Найти Markdown-файл
+    <input id="doc-filter" type="search" placeholder="Например, FINAL_EVALUATION">
+  </label>
+  <button type="button" id="doc-reset">Сбросить выбор</button>
+</div>
+<p class="map-status" id="doc-count" aria-live="polite"></p>
+<div class="map-workspace">
+  <div class="map-scroll" tabindex="0" aria-label="Граф Markdown-файлов">
+    <svg id="doc-graph" aria-label="Стрелки направлены от файла со ссылкой к файлу назначения"></svg>
+  </div>
+  <aside class="map-detail" id="doc-detail" aria-label="Связи выбранного файла">
+    <h2>Связи файла</h2>
+    <p>Выберите узел. Стрелка ведёт от файла со ссылкой к файлу назначения.</p>
+  </aside>
+</div>
+<noscript>Для поиска и выбора узлов включите JavaScript.</noscript>
+<script defer src="ui/documentation-map-data.js"></script>
+<script defer src="ui/documentation-map.js"></script>

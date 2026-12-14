@@ -1,0 +1,37 @@
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-content">
+    <p class="eyebrow">Исследовательская книга</p>
+    <h1 id="hero-title">{{book_title}}</h1>
+    <p class="hero-description">От анализа изображений до проверки лёгких моделей на шести датасетах. Данные, код экспериментов и выводы в одном месте.</p>
+    <div class="hero-actions"><a class="button primary" href="01-data.html">Начать чтение</a><a class="button secondary" href="07-final.html">Смотреть результаты</a></div>
+  </div>
+  <div class="texture-visual"><div class="texture-grid" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p>Схематические текстуры</p></div>
+</section>
+<section class="summary" aria-label="Основные результаты">
+  <div><strong>89,6<span>%</span></strong><p>Усреднение признаков</p><small>DINOv3-S+ · среднее по 6 датасетам</small></div>
+  <div><strong>91,0<span>%</span></strong><p>Склейка признаков</p><small>Вариант предложен после просмотра теста</small></div>
+  <div><strong>4</strong><p>Лёгких бэкбона</p><small>ViT и ConvNeXt в итоговом тесте</small></div>
+</section>
+<nav class="home-shortcuts" aria-label="Разделы проекта">
+  <a href="materials/docs/reference/README.html">Справочники</a>
+  <a href="materials/reports/README.html">Результаты экспериментов</a>
+  <a href="notebooks.html">Ноутбуки</a>
+  <a href="materials/sections/README.html">Тематические разделы</a>
+</nav>
+<section class="section chapters" aria-labelledby="chapter-list">
+  <div class="section-heading"><div><h2 id="chapter-list">Главы исследования</h2><p>Откройте нужную тему или читайте по порядку.</p></div><div class="section-links"><a class="quiet-link" href="notebooks.html">Ноутбуки</a><a class="quiet-link" href="experiments.html">{{experiments_title}}</a></div></div>
+  <div class="chapter-grid">{{chapters}}</div>
+</section>
+<details class="research-map">
+  <summary>Карта исследования</summary>
+  <img src="assets/docs/book/figures/research-map.svg" alt="Связи между главами: от данных и базовых методов до итогового теста и открытых проверок" width="880" height="550" loading="lazy">
+</details>
+<section class="section reading-notes" aria-labelledby="read-results">
+  <div class="section-heading"><div><h2 id="read-results">Как читать результат</h2><p>При усреднении признаки целого кадра и квадрантов сводятся в один вектор. При склейке оба вектора хранятся рядом. Склейку предложили после просмотра результатов теста, поэтому ей нужна независимая проверка.</p></div></div>
+  <div class="outcome-list" aria-label="Средняя точность по 6 датасетам">
+    <div><span>Стандартный зонд</span><span class="meter" aria-hidden="true"><i style="width:85.4%"></i></span><strong>85,4%</strong></div>
+    <div><span>Усреднение</span><span class="meter" aria-hidden="true"><i style="width:89.6%"></i></span><strong>89,6%</strong></div>
+    <div><span>Склейка</span><span class="meter" aria-hidden="true"><i style="width:91%"></i></span><strong>91,0%</strong></div>
+  </div>
+  <a class="quiet-link" href="08-status.html">Границы выводов и открытые проверки</a>
+</section>

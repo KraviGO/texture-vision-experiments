@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru" data-root="../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>Выводы по данным и бейзлайнам (простым языком) · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../ui/site.css">
+  <script defer src="../../../ui/search-index.js"></script>
+  <script defer src="../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../README.html">Результаты экспериментов</a>
+        <a href="../../docs/reference/README.html">Справочники</a>
+        <a href="../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../README.html" aria-current="location"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../sections/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../README.html">Результаты экспериментов</a><span aria-hidden="true">/</span><a href="README.html">Ранние базовые методы</a></nav><h1 class="page-title">Выводы по данным и бейзлайнам (простым языком)</h1><article class="prose"><p>Сгенерировано <code>sections/02_baselines/scripts/make_baseline_report.py</code>: числа берутся из CSV и обновляются при каждом прогоне. Подробности в <a href="../data_audit/EDA_REPORT.html">отчёте аудита</a> и <a href="BASELINE_REPORT.html">отчёте о базовых методах</a>.</p>
+<h2 id="1-что-показал-разведочный-анализ-данных">1. Что показал разведочный анализ данных</h2>
+<ol>
+<li><strong>Наивное разбиение «все картинки в кучу» врёт.</strong> На KTH-TIPS2-b случайная кросс-валидация завышает accuracy на 15–18 п.п. относительно честной (модель видит в обучении другие снимки того же физического образца). На Kylberg завышение меньше 0.8 п.п. Поэтому везде разбиение идёт по образцу / исходному снимку / кластеру копий.</li>
+<li><strong>Утечки найдены и убраны.</strong> В официальном разбиении DTD 82 файла оказались точными или почти-копиями картинок из других частей (чаще из train), у Leather у 3.5% снимков есть повёрнутая/отражённая копия в другой части. Kylberg и KTH-TIPS2-b чистые. Метрики после очистки изменились незначительно (не более 3 п.п.), но теперь им можно доверять.</li>
+<li><strong>В KTH-TIPS2-b физический образец важнее класса:</strong> в признаках нейросети образец объясняет 47% разброса, материал — 33%, а масштаб и условия съёмки — около 1% каждый. Образцы одного материала бывают совсем разными (corduroy c почти чёрный). Поэтому проверка «на новом образце» — самая жёсткая и самая честная.</li>
+<li><strong>Kylberg слишком лёгкий.</strong> Яркость в нём выровнена самим автором, но по одному контрасту/энтропии классы всё равно различаются (0.37 при случайном 0.04), а нормальные модели дают ≈ 1.0 — различать на нём методы бессмысленно.</li>
+<li><strong>Leather — ловушка.</strong> Один только цвет изображения определяет класс с accuracy 0.97; текстура даёт 0.80 и ничего не добавляет поверх цвета. Классы, вероятно, сняты на разных кусках кожи. При обучении на тёмных снимках и проверке на светлых текстурный классификатор падает до 0.34–0.44. Высокие баллы на Leather нельзя читать как «модель находит дефекты».</li>
+<li><strong>В DTD метки неоднозначны:</strong> у 15.9% картинок больше одного атрибута (polka-dotted+dotted, lined+banded, banded+striped…). Чем неоднозначнее класс, тем он труднее для модели (корреляция -0.54).</li>
+<li><strong>Структура условий KTH (гипотеза).</strong> В описании датасета нет расшифровки <code>im</code>; по данным 12 кадров образца делятся на три группы по 4 с одинаковой геометрией ({1,2,3,10}, {4,5,6,11}, {7,8,9,12}) — скорее всего позы, а не освещения. Это гипотеза: для уверенного теста на освещение нужна документация KTH.</li>
+</ol>
+<h2 id="2-что-показали-бейзлайны">2. Что показали бейзлайны</h2>
+<ul>
+<li><strong>Kylberg:</strong> задача фактически решена — конфигураций (модель × вход × слой) с accuracy ≥ 0.995: 25, поэтому датасет не различает модели (потолок). Классические признаки тоже близки: 0.989.</li>
+<li><strong>KTH-TIPS2-b:</strong> лучшая точечная оценка у dinov2_b14 (multi) — 0.962 [0.932, 0.985]; лучший классический вариант (LR на LBP+GLCM) — 0.697 [0.626, 0.768]; разрыв +26.6 п.п. (интервалы не пересекаются).</li>
+<li><strong>DTD:</strong> лучшая точечная оценка у dinov2_b14 (multi) — 0.826 [0.810, 0.844]; лучший классический вариант (LR на LBP+GLCM) — 0.306 [0.285, 0.328]; разрыв +52.0 п.п. (интервалы не пересекаются).</li>
+<li><strong>Leather:</strong> лучшая точечная оценка у dinov2_b14 (multi) — 0.979 [0.975, 0.984]; лучший классический вариант (RF на LBP+GLCM) — 0.799 [0.780, 0.816]; разрыв +18.1 п.п. (интервалы не пересекаются).</li>
+<li><strong>DINOv2-B против ResNet-50</strong> (замороженные признаки, rgb): Kylberg +0.0 п.п. [+0.0; +0.0] (различие не значимо); KTH-TIPS2-b +8.8 п.п. [+3.8; +14.8]; DTD +10.2 п.п. [+8.3; +12.2]; Leather +1.7 п.п. [+1.0; +2.5]. Самообучаемые признаки DINOv2 переносятся на текстуры заметно лучше ImageNet-классификаторов.</li>
+<li><strong>ViT-B против ViT-S:</strong> выигрыш значим на KTH-TIPS2-b, DTD, Leather; на остальных различие в пределах интервала.</li>
+<li><strong>Признаки с нескольких уровней</strong> (<code>multi</code>) против последнего слоя (<code>final</code>), среднее по шести моделям, п.п.: Kylberg +0.1; KTH-TIPS2-b +1.2; DTD +2.0; Leather +2.4. Для текстур мид-левел признаки полезны, особенно у ResNet-50 на Leather.</li>
+<li><strong>Вклад цвета и уровня яркости</strong> (rgb − gray_norm, замороженные, среднее по моделям, п.п.): Kylberg -0.0 (значимо у 0 из 6 моделей); KTH-TIPS2-b +4.2 (значимо у 2 из 6 моделей); DTD +4.1 (значимо у 5 из 6 моделей); Leather +6.9 (значимо у 6 из 6 моделей). Заметнее всего на Leather — подтверждает shortcut по цвету.</li>
+<li><strong>Дообучение против замороженных multi-признаков</strong> (п.п., н/з — не значимо): resnet18: Kylberg -0.2 (н/з), KTH-TIPS2-b -6.6, DTD -2.7, Leather -2.0; mobilenet_v3_large: Kylberg -13.5, KTH-TIPS2-b -3.4 (н/з), DTD -4.2, Leather -10.4; efficientnet_b0: Kylberg -0.6 (н/з), KTH-TIPS2-b -7.6, DTD -6.1, Leather -5.5.</li>
+<li><strong>Точность против стоимости</strong> (средняя accuracy по четырём датасетам, замороженные multi, rgb; параметры; скорость инференса из reports/baselines/comparison/speed.csv): dinov2_b14 0.942 (85.7 млн, 40 изобр./с), dinov2_s14 0.919 (21.6 млн, 122 изобр./с), resnet50 0.890 (25.6 млн, 238 изобр./с), efficientnet_b0 0.884 (5.3 млн, 402 изобр./с), mobilenet_v3_large 0.874 (5.5 млн, 582 изобр./с), resnet18 0.872 (11.7 млн, 784 изобр./с).</li>
+<li><strong>Надёжность цифр:</strong> на KTH-TIPS2-b всего 44 независимых образца, поэтому интервалы широкие (медианная полуширина ±6.3 п.п.); различия меньше этого не стоит интерпретировать. На DTD и Leather интервалы узкие (±1–2 п.п.).</li>
+</ul>
+<h2 id="3-что-это-значит-для-следующих-шагов">3. Что это значит для следующих шагов</h2>
+<ul>
+<li>Для проверки гипотезы «модель опирается на условия съёмки» подходят <strong>KTH-TIPS2-b</strong> (новые образцы, масштаб, <code>im</code>) и <strong>DTD</strong>; Kylberg слишком лёгок, а на Leather shortcut по цвету подтверждён измерениями.</li>
+<li>Базовая планка: DINOv2 (замороженный) заметно превосходит ImageNet-CNN, а классические LBP+GLCM отстают на десятки п.п. на KTH и DTD; любую новую идею (несколько голов, T-CNN-2 и т.п.) имеет смысл сравнивать с ними с учётом доверительных интервалов.</li>
+<li>Тесты устойчивости (обучение при одном масштабе/освещении, проверка при другом, изменение яркости/контраста) — следующий пункт плана; все разбиения, признаки и интервалы для них уже готовы.</li>
+</ul>
+<h2 id="4-что-не-сделано-или-не-подтверждено">4. Что не сделано или не подтверждено</h2>
+<ul>
+<li>Дообучение: завершено для resnet18, mobilenet_v3_large, efficientnet_b0. Остальные модели — только замороженные признаки. Один seed, без подбора гиперпараметров.</li>
+<li>T-CNN-2 не воспроизводился (нужна статья), соответствие <code>im</code> освещению/позе не подтверждено, зеркало KTH не сверено с официальным архивом, куски кожи в Leather неизвестны.</li>
+<li>Интервалы учитывают выборку тестовых групп, но не вариацию обучения и самого сбора данных.</li>
+</ul>
+</article>
+      <footer class="footer"><a href="../../../index.html">Атлас текстур</a><a href="../../../project.html">Документация проекта</a></footer>
+    </main>
+    <aside class="toc"><nav aria-label="На этой странице"><p>На этой странице</p><a href="#1-что-показал-разведочный-анализ-данных">1. Что показал разведочный анализ данных</a><a href="#2-что-показали-бейзлайны">2. Что показали бейзлайны</a><a href="#3-что-это-значит-для-следующих-шагов">3. Что это значит для следующих шагов</a><a href="#4-что-не-сделано-или-не-подтверждено">4. Что не сделано или не подтверждено</a></nav></aside>
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

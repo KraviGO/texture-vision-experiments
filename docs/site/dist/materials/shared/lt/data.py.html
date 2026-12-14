@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="ru" data-root="../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>data.py · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../ui/site.css">
+  <script defer src="../../../ui/search-index.js"></script>
+  <script defer src="../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../../reports/README.html">Результаты экспериментов</a>
+        <a href="../../docs/reference/README.html">Справочники</a>
+        <a href="../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../../reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../sections/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../README.html">Общий код</a><span aria-hidden="true">/</span><a href="index.html">Обучение и извлечение признаков</a></nav><h1 class="page-title">data.py</h1><p class="material-path"><code>shared/lt/data.py</code><a download href="../../../downloads/shared/lt/data.py">Скачать файл</a></p><article class="prose"><pre><code>&quot;&quot;&quot;Unified data layer: item tables, protocols (train/val/test index sets) and a uint8 256x256 memmap cache for every dataset.
+
+items:     splits/dataset_protocols/&lt;ds&gt;/items.csv   idx, src, label, cls, group
+protocols: splits/dataset_protocols/&lt;ds&gt;/protocols.json   {name: {&quot;train&quot;: [...], &quot;val&quot;: [...], &quot;test&quot;: [...]}}  (indices into items)
+cache:     artifacts/images/&lt;S&gt;px/&lt;ds&gt;_&lt;S&gt;.u8   NumPy array uint8 (N, S, S, 3); image = short side resized to S, center square crop.
+
+Protocol rule: hyper-parameters are chosen on val only; `test` is read only by final-evaluation code.
+&quot;&quot;&quot;
+import io, json, re, sys
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+DATA, SPL = ROOT / &quot;data&quot;, ROOT / &quot;splits&quot; / &quot;dataset_protocols&quot;
+IMAGE_CACHES = ROOT / &quot;artifacts&quot; / &quot;images&quot;
+S = 256
+DATASETS = [&quot;DTD&quot;, &quot;KTH-TIPS2-b&quot;, &quot;FMD&quot;, &quot;GTOS-Mobile&quot;, &quot;MINC-2500&quot;, &quot;Leather&quot;, &quot;Kylberg&quot;, &quot;KTH-TIPS&quot;]
+MAIN = [&quot;DTD&quot;, &quot;KTH-TIPS2-b&quot;, &quot;FMD&quot;, &quot;GTOS-Mobile&quot;, &quot;MINC-2500&quot;, &quot;Leather&quot;]
+
+
+# ----------------------------------------------------------------------------- item tables
+def _items_dtd():
+    root = DATA / &quot;dtd&quot; / &quot;dtd&quot;
+    cls = sorted(p.name for p in (root / &quot;images&quot;).iterdir() if p.is_dir())
+    rows = [(str(p.relative_to(DATA)), c, c) for c in cls for p in sorted((root / &quot;images&quot; / c).glob(&quot;*.jpg&quot;))]
+    d = pd.DataFrame(rows, columns=[&quot;src&quot;, &quot;cls&quot;, &quot;group&quot;]); d[&quot;group&quot;] = d.src
+    return d
+
+
+def _items_kth(sub=&quot;KTH-TIPS2-b&quot;):
+    rows = []
+    for p in sorted((DATA / sub).glob(&quot;*/sample_*/*.png&quot;)):
+        m = p.parent.name.split(&quot;_&quot;)[1]
+        rows.append((str(p.relative_to(DATA)), p.parent.parent.name, p.parent.parent.name + &quot;/&quot; + m))
+    return pd.DataFrame(rows, columns=[&quot;src&quot;, &quot;cls&quot;, &quot;group&quot;])
+
+
+def _items_fmd():
+    rows = [(str(p.relative_to(DATA)), p.parent.name, str(p.relative_to(DATA))) for p in sorted((DATA / &quot;fmd&quot; / &quot;image&quot;).glob(&quot;*/*.jpg&quot;))]
+    return pd.DataFrame(rows, columns=[&quot;src&quot;, &quot;cls&quot;, &quot;group&quot;])
+
+
+def _items_minc():
+    cls = [l.strip() for l in open(DATA / &quot;minc-2500&quot; / &quot;categories.txt&quot;) if l.strip()]
+    rows = [(f&quot;minc-2500/images/{c}/{p.name}&quot;, c, p.name) for c in cls for p in sorted((DATA / &quot;minc-2500&quot; / &quot;images&quot; / c).glob(&quot;*.jpg&quot;))]
+    return pd.DataFrame(rows, columns=[&quot;src&quot;, &quot;cls&quot;, &quot;group&quot;])
+
+
+def _items_leather():
+    base = pd.read_csv(ROOT / &quot;splits&quot; / &quot;baseline_audit&quot; / &quot;manifest.csv&quot;); base = base[base.dataset == &quot;Leather&quot;]
+    return pd.DataFrame(dict(src=base.path.values, cls=base.cls.values, group=base.group.astype(str).values, fold=base.fold.values))
+
+
+def _items_kylberg():
+    base = pd.read_csv(ROOT / &quot;splits&quot; / &quot;baseline_audit&quot; / &quot;manifest.csv&quot;); base = base[base.dataset == &quot;Kylberg&quot;]
+    return pd.DataFrame(dict(src=base.path.values, cls=base.cls.values, group=base.group.astype(str).values, fold=base.fold.values))
+
+
+def _items_gtos():
+    import pyarrow.parquet as pq
+    rows = []
+    for f in sorted((DATA / &quot;_hf_gtos&quot; / &quot;data&quot;).glob(&quot;*.parquet&quot;)):
+        sp = f.name.split(&quot;-&quot;)[0]
+        t = pq.read_table(f, columns=[&quot;image&quot;, &quot;label&quot;])
+        names = [i[&quot;path&quot;] for i in t.column(&quot;image&quot;).to_pylist()]; labs = t.column(&quot;label&quot;).to_pylist()
+        for i, (n, l) in enumerate(zip(names, labs)):
+            m = re.search(r&quot;(sample\d+)&quot;, n)
+            g = m.group(1) if m else re.sub(r&quot;_frame\d+.*&quot;, &quot;&quot;, n)
+            rows.append((f&quot;parquet:{f.relative_to(DATA)}:{i}&quot;, str(l), g, sp))
+    d = pd.DataFrame(rows, columns=[&quot;src&quot;, &quot;cls&quot;, &quot;group&quot;, &quot;part&quot;])
+    return d
+
+
+# ----------------------------------------------------------------------------- protocols
+def _rot_folds(fold, k_n):
+    &quot;&quot;&quot;rotating folds: test = k, val = k+1, train = rest.&quot;&quot;&quot;
+    out = {}
+    for k in range(k_n):
+        te, va = k, (k + 1) % k_n
+        out[f&quot;f{k}&quot;] = dict(train=np.flatnonzero(~np.isin(fold, [te, va])), val=np.flatnonzero(fold == va), test=np.flatnonzero(fold == te))
+    return out
+
+
+def _protocols(ds, d):
+    y = d.label.values
+    P = {}
+    if ds == &quot;DTD&quot;:
+        root = DATA / &quot;dtd&quot; / &quot;dtd&quot; / &quot;labels&quot;; ix = {s: i for i, s in enumerate(d.src.str.replace(&quot;dtd/dtd/images/&quot;, &quot;&quot;, regex=False))}
+        m = pd.read_csv(ROOT / &quot;splits&quot; / &quot;baseline_audit&quot; / &quot;manifest.csv&quot;); excl = set(m[(m.dataset == &quot;DTD&quot;) &amp; m.exclude].path)   # 82 exact/near copies across official parts
+        for k in range(1, 11):
+            P[f&quot;split{k}&quot;] = {p: np.array([ix[l.strip()] for l in open(root / f&quot;{n}{k}.txt&quot;) if l.strip() in ix]) for p, n in [(&quot;train&quot;, &quot;train&quot;), (&quot;val&quot;, &quot;val&quot;), (&quot;test&quot;, &quot;test&quot;)]}
+            for p in (&quot;val&quot;, &quot;test&quot;):
+                P[f&quot;split{k}&quot;][p] = np.array([i for i in P[f&quot;split{k}&quot;][p] if d.src.iloc[i] not in excl])
+    elif ds == &quot;KTH-TIPS2-b&quot;:
+        smp = d.group.str[-1].values; fold = pd.Series(smp).map({&quot;a&quot;: 0, &quot;b&quot;: 1, &quot;c&quot;: 2, &quot;d&quot;: 3}).values
+        P.update(_rot_folds(fold, 4))
+        sc = d.src.str.extract(r&quot;scale_(\d+)&quot;)[0].astype(int).values; im = d.src.str.extract(r&quot;_im_(\d+)&quot;)[0].astype(int).values
+        pose = np.select([np.isin(im, [1, 2, 3, 10]), np.isin(im, [4, 5, 6, 11])], [0, 1], 2)
+        for k in range(4):   # R1 scale shift / R2 pose shift: train on two samples, val = third (same condition), test_id = fourth (same condition), test = fourth (shifted condition)
+            a_, b_, v_, t_ = k, (k + 1) % 4, (k + 2) % 4, (k + 3) % 4
+            tr_s, va_s, te_s = np.isin(fold, [a_, b_]), fold == v_, fold == t_
+            for name, c_tr, c_te in [(&quot;scl_up&quot;, sc &lt;= 4, sc &gt;= 7), (&quot;scl_dn&quot;, sc &gt;= 7, sc &lt;= 4)] + [(f&quot;pose{g}&quot;, pose != g, pose == g) for g in range(3)]:
+                P[f&quot;{name}_{k}&quot;] = dict(train=np.flatnonzero(tr_s &amp; c_tr), val=np.flatnonzero(va_s &amp; c_tr), test_id=np.flatnonzero(te_s &amp; c_tr), test=np.flatnonzero(te_s &amp; c_te))
+        for k in range(4):   # standard literature protocol: train on ONE sample, test on the other three (no val: configs fixed beforehand)
+            P[f&quot;std{k}&quot;] = dict(train=np.flatnonzero(fold == k), val=np.flatnonzero(fold == (k + 1) % 4)[:0], test=np.flatnonzero(fold != k))
+    elif ds == &quot;FMD&quot;:
+        for k in range(10):
+            rng = np.random.default_rng(1000 + k); tr, va, te = [], [], []
+            for c in np.unique(y):
+                idx = rng.permutation(np.flatnonzero(y == c)); n = len(idx)
+                te += list(idx[: n // 2]); va += list(idx[n // 2: n // 2 + n // 10]); tr += list(idx[n // 2 + n // 10:])
+            P[f&quot;r{k}&quot;] = dict(train=np.array(sorted(tr)), val=np.array(sorted(va)), test=np.array(sorted(te)))
+    elif ds == &quot;GTOS-Mobile&quot;:
+        trm = (d.part == &quot;train&quot;).values
+        g = d.group.values; ug = np.array(sorted(set(g[trm]))); rng = np.random.default_rng(7); vg = set(rng.choice(ug, size=max(1, int(0.15 * len(ug))), replace=False))
+        isv = np.array([x in vg for x in g]) &amp; trm
+        P[&quot;official&quot;] = dict(train=np.flatnonzero(trm &amp; ~isv), val=np.flatnonzero(isv), test=np.flatnonzero(~trm))
+    elif ds == &quot;MINC-2500&quot;:
+        ix = {s: i for i, s in enumerate(d.src.str.replace(&quot;minc-2500/&quot;, &quot;&quot;, regex=False))}
+        for k in range(1, 6):
+            P[f&quot;split{k}&quot;] = {p: np.array([ix[l.strip()] for l in open(DATA / &quot;minc-2500&quot; / &quot;labels&quot; / f&quot;{n}{k}.txt&quot;) if l.strip() in ix]) for p, n in [(&quot;train&quot;, &quot;train&quot;), (&quot;val&quot;, &quot;validate&quot;), (&quot;test&quot;, &quot;test&quot;)]}
+    elif ds in (&quot;Leather&quot;, &quot;Kylberg&quot;):
+        P.update(_rot_folds(d.fold.values, 5 if ds == &quot;Leather&quot; else 4))
+        if ds == &quot;Leather&quot;:   # R5: per class, train on the darkest 60 % of files (grouped by md5), val next 10 %, test the brightest 30 % ; test_id = held-out dark files
+            mm = images(ds); lum = np.array([mm[i].mean() for i in range(len(d))]); g = d.group.values
+            gl = pd.Series(lum).groupby(g).mean(); gcls = d.groupby(&quot;group&quot;).label.first()
+            tr, va, te, tid = [], [], [], []
+            for c in np.unique(y):
+                gs = gl[gcls[gl.index] == c].sort_values().index.values; n = len(gs)
+                a_, b_, c_ = gs[: int(.5 * n)], gs[int(.5 * n): int(.6 * n)], gs[int(.7 * n):]
+                tr += list(np.flatnonzero(np.isin(g, a_))); va += list(np.flatnonzero(np.isin(g, b_))); te += list(np.flatnonzero(np.isin(g, c_)))
+                tid += list(np.flatnonzero(np.isin(g, gs[int(.6 * n): int(.7 * n)])))
+            P[&quot;dark2light&quot;] = dict(train=np.array(sorted(tr)), val=np.array(sorted(va)), test_id=np.array(sorted(tid)), test=np.array(sorted(te)))
+    elif ds == &quot;KTH-TIPS&quot;:
+        P[&quot;all&quot;] = dict(train=np.array([], int), val=np.array([], int), test=np.arange(len(d)))
+    return P
+
+
+def build_items(ds):
+    f = {&quot;DTD&quot;: _items_dtd, &quot;KTH-TIPS2-b&quot;: _items_kth, &quot;KTH-TIPS&quot;: lambda: _items_kth(&quot;KTH_TIPS&quot;) if False else _items_kth_orig(), &quot;FMD&quot;: _items_fmd,
+         &quot;GTOS-Mobile&quot;: _items_gtos, &quot;MINC-2500&quot;: _items_minc, &quot;Leather&quot;: _items_leather, &quot;Kylberg&quot;: _items_kylberg}[ds]
+    d = f()
+    classes = sorted(d.cls.unique(), key=lambda c: (int(c) if str(c).isdigit() else 0, str(c)))
+    d[&quot;label&quot;] = d.cls.map({c: i for i, c in enumerate(classes)}).astype(int)
+    d.insert(0, &quot;idx&quot;, np.arange(len(d)))
+    return d
+
+
+def _items_kth_orig():
+    rows = []
+    for p in sorted((DATA / &quot;KTH_TIPS&quot;).rglob(&quot;*.png&quot;)) + sorted((DATA / &quot;KTH_TIPS&quot;).rglob(&quot;*.jpg&quot;)):
+        rows.append((str(p.relative_to(DATA)), p.parent.name if p.parent.name != &quot;KTH_TIPS&quot; else &quot;unk&quot;, p.stem))
+    return pd.DataFrame(rows, columns=[&quot;src&quot;, &quot;cls&quot;, &quot;group&quot;])
+
+
+def save(ds):
+    folder = SPL / ds
+    folder.mkdir(parents=True, exist_ok=True)
+    d = build_items(ds); P = _protocols(ds, d)
+    d.to_csv(folder / &quot;items.csv&quot;, index=False)
+    tmp = folder / &quot;protocols.json.tmp&quot;
+    json.dump({k: {p: [int(i) for i in v] for p, v in pr.items()} for k, pr in P.items()}, open(tmp, &quot;w&quot;)); tmp.rename(folder / &quot;protocols.json&quot;)
+    return d
+
+
+def load(ds):
+    d = pd.read_csv(SPL / ds / &quot;items.csv&quot;); P = json.load(open(SPL / ds / &quot;protocols.json&quot;))
+    return d, {k: {p: np.array(v, int) for p, v in pr.items()} for k, pr in P.items()}
+
+
+# ----------------------------------------------------------------------------- image cache
+def _square(im, size):
+    im = im.convert(&quot;RGB&quot;); w, h = im.size; s = size / min(w, h)
+    nw, nh = max(size, round(w * s)), max(size, round(h * s))
+    if (nw, nh) != (w, h):
+        im = im.resize((nw, nh), Image.BICUBIC if s &gt; 1 else Image.LANCZOS)
+    l, t = (nw - size) // 2, (nh - size) // 2
+    return np.asarray(im.crop((l, t, l + size, t + size)))
+
+
+def _load_file(args):
+    src, size = args
+    with Image.open(DATA / src) as im:
+        return _square(im, size)
+
+
+def image_cache_dir(size):
+    return IMAGE_CACHES / f&quot;{size}px&quot;
+
+
+def build_cache(ds, size=S, workers=10):
+    cache = image_cache_dir(size)
+    out = cache / f&quot;{ds}_{size}.u8&quot;
+    meta = cache / f&quot;{ds}_{size}.json&quot;
+    d = pd.read_csv(SPL / ds / &quot;items.csv&quot;)
+    if out.exists() and meta.exists() and json.load(open(meta))[&quot;n&quot;] == len(d):
+        return
+    cache.mkdir(parents=True, exist_ok=True)
+    mm = np.lib.format.open_memmap(str(out) + &quot;.tmp.npy&quot;, mode=&quot;w+&quot;, dtype=np.uint8, shape=(len(d), size, size, 3))
+    if ds == &quot;GTOS-Mobile&quot;:
+        import pyarrow.parquet as pq
+        pos = 0
+        for f in sorted((DATA / &quot;_hf_gtos&quot; / &quot;data&quot;).glob(&quot;*.parquet&quot;)):
+            col = pq.read_table(f, columns=[&quot;image&quot;]).column(&quot;image&quot;).to_pylist()
+            def dec(b): return _square(Image.open(io.BytesIO(b[&quot;bytes&quot;])), size)
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(workers) as ex:
+                for i, a in enumerate(ex.map(dec, col)):
+                    mm[pos + i] = a
+            pos += len(col); print(ds, f.name, pos, flush=True)
+    else:
+        with ProcessPoolExecutor(workers) as ex:
+            for i, a in enumerate(ex.map(_load_file, [(s, size) for s in d.src], chunksize=64)):
+                mm[i] = a
+                if i % 5000 == 0:
+                    print(ds, i, len(d), flush=True)
+    mm.flush(); del mm
+    Path(str(out) + &quot;.tmp.npy&quot;).rename(out)
+    json.dump(dict(n=len(d), size=size), open(meta, &quot;w&quot;))
+
+
+def images(ds, size=S):
+    &quot;&quot;&quot;memmap (N, size, size, 3) uint8 aligned with items.csv (npy header present -&gt; np.load handles it).&quot;&quot;&quot;
+    return np.load(image_cache_dir(size) / f&quot;{ds}_{size}.u8&quot;, mmap_mode=&quot;r&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    for ds in (sys.argv[1:] or DATASETS):
+        d = save(ds); print(ds, len(d), d.label.nunique(), flush=True)
+        build_cache(ds)
+</code></pre></article>
+      <footer class="footer"><a href="../../../index.html">Атлас текстур</a><a href="../../../project.html">Документация проекта</a></footer>
+    </main>
+    
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

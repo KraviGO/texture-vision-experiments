@@ -1,0 +1,90 @@
+dataset,protocol,comparison,diff,lo,hi,excludes_zero
+DTD,fixed,LBP+GLCM_norm - brightness (LR),0.2402,0.2185,0.263,True
+DTD,fixed,CNN rgb l234 - LBP+GLCM_norm (LR),0.4174,0.3935,0.444,True
+DTD,fixed,LBP+GLCM_norm - brightness (RF),0.2342,0.2125,0.2554,True
+DTD,fixed,CNN rgb l234 - LBP+GLCM_norm (RF),0.4429,0.419,0.469,True
+DTD,fixed,CNN rgb l4 - LBP+GLCM_norm (LR),0.3739,0.3484,0.4011,True
+DTD,fixed,CNN l234 - l4 (rgb),0.0435,0.031,0.0571,True
+DTD,fixed,CNN gray_norm l234 - LBP+GLCM_norm (RF),0.4022,0.3777,0.4288,True
+DTD,fixed,colour effect l4: rgb - gray_norm,0.0326,0.013,0.0527,True
+DTD,fixed,colour effect l234: rgb - gray_norm,0.0408,0.0239,0.0592,True
+DTD,fixed,brightness RF - LBP+GLCM_norm RF,-0.2342,-0.2554,-0.2125,True
+DTD,fixed,glcm_raw - glcm_norm (RF),0.0054,-0.012,0.0223,False
+KTH-TIPS2-b,cv,LBP+GLCM_norm - brightness (LR),0.4154,0.3203,0.5065,True
+KTH-TIPS2-b,cv,CNN rgb l234 - LBP+GLCM_norm (LR),0.1774,0.1221,0.2355,True
+KTH-TIPS2-b,cv,LBP+GLCM_norm - brightness (RF),0.3744,0.2961,0.4531,True
+KTH-TIPS2-b,cv,CNN rgb l234 - LBP+GLCM_norm (RF),0.2241,0.1551,0.294,True
+KTH-TIPS2-b,cv,CNN rgb l4 - LBP+GLCM_norm (LR),0.1481,0.0951,0.1999,True
+KTH-TIPS2-b,cv,CNN l234 - l4 (rgb),0.0293,0.0008,0.061,True
+KTH-TIPS2-b,cv,CNN gray_norm l234 - LBP+GLCM_norm (RF),0.1928,0.1241,0.2685,True
+KTH-TIPS2-b,cv,colour effect l4: rgb - gray_norm,0.04,-0.0219,0.1029,False
+KTH-TIPS2-b,cv,colour effect l234: rgb - gray_norm,0.0314,-0.0187,0.0821,False
+KTH-TIPS2-b,cv,brightness RF - LBP+GLCM_norm RF,-0.3744,-0.4531,-0.2961,True
+KTH-TIPS2-b,cv,glcm_raw - glcm_norm (RF),0.0932,0.0215,0.1604,True
+KTH-TIPS2-b,fixed,LBP+GLCM_norm - brightness (LR),0.3274,0.1397,0.5286,True
+KTH-TIPS2-b,fixed,CNN rgb l234 - LBP+GLCM_norm (LR),0.2298,0.1178,0.3594,True
+KTH-TIPS2-b,fixed,LBP+GLCM_norm - brightness (RF),0.2963,0.1515,0.4369,True
+KTH-TIPS2-b,fixed,CNN rgb l234 - LBP+GLCM_norm (RF),0.2584,0.1229,0.3847,True
+KTH-TIPS2-b,fixed,CNN rgb l4 - LBP+GLCM_norm (LR),0.1599,0.0589,0.2618,True
+KTH-TIPS2-b,fixed,CNN l234 - l4 (rgb),0.0699,0.0143,0.138,True
+KTH-TIPS2-b,fixed,CNN gray_norm l234 - LBP+GLCM_norm (RF),0.2189,0.1212,0.3266,True
+KTH-TIPS2-b,fixed,colour effect l4: rgb - gray_norm,0.0126,-0.1616,0.1801,False
+KTH-TIPS2-b,fixed,colour effect l234: rgb - gray_norm,0.0396,-0.1448,0.1801,False
+KTH-TIPS2-b,fixed,brightness RF - LBP+GLCM_norm RF,-0.2963,-0.4369,-0.1515,True
+KTH-TIPS2-b,fixed,glcm_raw - glcm_norm (RF),0.1061,-0.0025,0.2231,False
+Kylberg,cv,LBP+GLCM_norm - brightness (LR),0.6248,0.5694,0.6766,True
+Kylberg,cv,CNN rgb l234 - LBP+GLCM_norm (LR),0.0114,0.0056,0.0192,True
+Kylberg,cv,LBP+GLCM_norm - brightness (RF),0.6058,0.5522,0.656,True
+Kylberg,cv,CNN rgb l234 - LBP+GLCM_norm (RF),0.0237,0.0118,0.0379,True
+Kylberg,cv,CNN rgb l4 - LBP+GLCM_norm (LR),0.0089,0.0029,0.017,True
+Kylberg,cv,CNN l234 - l4 (rgb),0.0025,0.0007,0.0047,True
+Kylberg,cv,CNN gray_norm l234 - LBP+GLCM_norm (RF),0.0237,0.0118,0.0379,True
+Kylberg,cv,colour effect l4: rgb - gray_norm,-0.0011,-0.0031,0.0004,False
+Kylberg,cv,colour effect l234: rgb - gray_norm,0.0,0.0,0.0,False
+Kylberg,cv,brightness RF - LBP+GLCM_norm RF,-0.6058,-0.656,-0.5522,True
+Kylberg,cv,glcm_raw - glcm_norm (RF),0.0,-0.0188,0.0156,False
+Kylberg,fixed,LBP+GLCM_norm - brightness (LR),0.6304,0.5259,0.7322,True
+Kylberg,fixed,CNN rgb l234 - LBP+GLCM_norm (LR),0.0348,0.0036,0.0866,True
+Kylberg,fixed,LBP+GLCM_norm - brightness (RF),0.5607,0.4598,0.6598,True
+Kylberg,fixed,CNN rgb l234 - LBP+GLCM_norm (RF),0.0607,0.0089,0.125,True
+Kylberg,fixed,CNN rgb l4 - LBP+GLCM_norm (LR),0.0295,-0.0018,0.0822,False
+Kylberg,fixed,CNN l234 - l4 (rgb),0.0054,0.0,0.0134,False
+Kylberg,fixed,CNN gray_norm l234 - LBP+GLCM_norm (RF),0.0625,0.0089,0.1295,True
+Kylberg,fixed,colour effect l4: rgb - gray_norm,-0.0062,-0.0161,0.0,False
+Kylberg,fixed,colour effect l234: rgb - gray_norm,-0.0018,-0.0054,0.0,False
+Kylberg,fixed,brightness RF - LBP+GLCM_norm RF,-0.5607,-0.6598,-0.4598,True
+Kylberg,fixed,glcm_raw - glcm_norm (RF),0.033,-0.0027,0.0804,False
+Leather,cv,LBP+GLCM_norm - brightness (LR),0.3614,0.3355,0.3853,True
+Leather,cv,CNN rgb l234 - LBP+GLCM_norm (LR),0.24,0.2222,0.2575,True
+Leather,cv,LBP+GLCM_norm - brightness (RF),0.0653,0.0413,0.0896,True
+Leather,cv,CNN rgb l234 - LBP+GLCM_norm (RF),0.1636,0.1455,0.1826,True
+Leather,cv,CNN rgb l4 - LBP+GLCM_norm (LR),0.1833,0.1621,0.2036,True
+Leather,cv,CNN l234 - l4 (rgb),0.0567,0.0457,0.0691,True
+Leather,cv,CNN gray_norm l234 - LBP+GLCM_norm (RF),0.1139,0.0954,0.1342,True
+Leather,cv,colour effect l4: rgb - gray_norm,0.1,0.0828,0.1179,True
+Leather,cv,colour effect l4: rgb - gray,0.0744,0.0591,0.0907,True
+Leather,cv,colour effect l4: rgb - rgb_gw,0.0444,0.0265,0.0617,True
+Leather,cv,colour effect l4: rgb - rgb_chnorm,0.0675,0.0484,0.0851,True
+Leather,cv,colour effect l234: rgb - gray_norm,0.0497,0.0391,0.0604,True
+Leather,cv,colour effect l234: rgb - gray,0.0261,0.0173,0.0353,True
+Leather,cv,colour effect l234: rgb - rgb_gw,0.0233,0.0151,0.0321,True
+Leather,cv,colour effect l234: rgb - rgb_chnorm,0.0344,0.0252,0.0438,True
+Leather,cv,brightness RF - LBP+GLCM_norm RF,-0.0653,-0.0896,-0.0413,True
+Leather,cv,glcm_raw - glcm_norm (RF),0.0389,0.0162,0.0626,True
+Leather,fixed,LBP+GLCM_norm - brightness (LR),0.3417,0.276,0.4057,True
+Leather,fixed,CNN rgb l234 - LBP+GLCM_norm (LR),0.2556,0.2102,0.3024,True
+Leather,fixed,LBP+GLCM_norm - brightness (RF),-0.0069,-0.0621,0.045,False
+Leather,fixed,CNN rgb l234 - LBP+GLCM_norm (RF),0.1958,0.156,0.2406,True
+Leather,fixed,CNN rgb l4 - LBP+GLCM_norm (LR),0.1833,0.136,0.2314,True
+Leather,fixed,CNN l234 - l4 (rgb),0.0722,0.0501,0.0971,True
+Leather,fixed,CNN gray_norm l234 - LBP+GLCM_norm (RF),0.1194,0.0846,0.1541,True
+Leather,fixed,colour effect l4: rgb - gray_norm,0.1125,0.0695,0.1602,True
+Leather,fixed,colour effect l4: rgb - gray,0.0667,0.0275,0.1128,True
+Leather,fixed,colour effect l4: rgb - rgb_gw,0.0333,-0.0013,0.0678,False
+Leather,fixed,colour effect l4: rgb - rgb_chnorm,0.0667,0.0243,0.1108,True
+Leather,fixed,colour effect l234: rgb - gray_norm,0.0764,0.0466,0.1131,True
+Leather,fixed,colour effect l234: rgb - gray,0.0514,0.0214,0.089,True
+Leather,fixed,colour effect l234: rgb - rgb_gw,0.0292,0.0108,0.0485,True
+Leather,fixed,colour effect l234: rgb - rgb_chnorm,0.0347,0.0156,0.0549,True
+Leather,fixed,brightness RF - LBP+GLCM_norm RF,0.0069,-0.045,0.0621,False
+Leather,fixed,glcm_raw - glcm_norm (RF),0.0306,-0.0207,0.0812,False

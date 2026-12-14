@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="550" viewBox="0 0 880 550" role="img" aria-labelledby="title description">
+  <title id="title">Карта исследования текстур</title>
+  <desc id="description">Восемь глав соединены от данных и базовых методов до тестовой оценки и открытых вопросов. Устойчивость связывает главы 04 и 08. Результат MINC на тесте ведёт к контрольному сравнению S13.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#526579"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, sans-serif; fill: #192b3a }
+      .node { fill: #f0f5f9; stroke: #bdcbd8; stroke-width: 1.5 }
+      .summary { fill: #e8f4f3; stroke: #94bab9 }
+      .branch { fill: #fcf2e7; stroke: #d3b58f }
+      .title { font-size: 19px; font-weight: 650 }
+      .detail { fill: #41556a; font-size: 15px }
+      .edge { stroke: #526579; stroke-width: 2; fill: none; marker-end: url(#arrow) }
+      .feedback { stroke-dasharray: 6 5 }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="880" height="550" fill="#fff"/>
+  <g class="edge">
+    <path d="M 384 66 H 490"/>
+    <path d="M 666 103 V 134"/>
+    <path d="M 494 174 H 389"/>
+    <path d="M 213 211 V 242"/>
+    <path d="M 384 282 H 490"/>
+    <path d="M 666 319 V 350"/>
+    <path d="M 666 427 V 458"/>
+    <path class="feedback" d="M 494 390 H 389"/>
+    <path class="feedback" d="M 213 427 V 498 H 490"/>
+    <path class="feedback" d="M 42 174 H 15 V 520 H 490"/>
+  </g>
+  <g>
+    <rect class="node" x="42" y="29" width="342" height="74" rx="9"/>
+    <text class="title" x="63" y="60">01. Данные и разбиения</text>
+    <text class="detail" x="63" y="84">EDA, группы, утечки и цвет</text>
+    <rect class="node" x="494" y="29" width="344" height="74" rx="9"/>
+    <text class="title" x="515" y="60">02. Базовые методы</text>
+    <text class="detail" x="515" y="84">LBP, GLCM, линейный зонд, CNN</text>
+    <rect class="node" x="494" y="137" width="344" height="74" rx="9"/>
+    <text class="title" x="515" y="168">03. Дообучение и головы</text>
+    <text class="detail" x="515" y="192">E1–E5: LoRA, FT, ковариация</text>
+    <rect class="node" x="42" y="137" width="342" height="74" rx="9"/>
+    <text class="title" x="63" y="168">04. Контроли и устойчивость</text>
+    <text class="detail" x="63" y="192">E6, R1–R6, I9: что даёт эффект</text>
+    <rect class="node" x="42" y="245" width="342" height="74" rx="9"/>
+    <text class="title" x="63" y="276">05. Замороженные признаки</text>
+    <text class="detail" x="63" y="300">Слои, статистики и ridge</text>
+    <rect class="node" x="494" y="245" width="344" height="74" rx="9"/>
+    <text class="title" x="515" y="276">06. Масштаб и обучение</text>
+    <text class="detail" x="515" y="300">Виды кадра, LoRA и дистилляция</text>
+    <rect class="node" x="494" y="353" width="344" height="74" rx="9"/>
+    <text class="title" x="515" y="384">07. Итоговый тест</text>
+    <text class="detail" x="515" y="408">Усреднение, склейка и стоимость</text>
+    <rect class="node branch" x="42" y="353" width="342" height="74" rx="9"/>
+    <text class="title" x="63" y="384">S13. Почему вырос MINC?</text>
+    <text class="detail" x="63" y="408">Квадранты и случайные признаки</text>
+    <rect class="node summary" x="494" y="461" width="344" height="74" rx="9"/>
+    <text class="title" x="515" y="492">08. Что осталось</text>
+    <text class="detail" x="515" y="516">Границы выводов и частичные серии</text>
+    <text class="detail" x="26" y="511">Искажения R4</text>
+  </g>
+</svg>

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ru" data-root="../../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>make_training_report.py · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../../ui/site.css">
+  <script defer src="../../../../ui/search-index.js"></script>
+  <script defer src="../../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../../../reports/README.html">Результаты экспериментов</a>
+        <a href="../../../docs/reference/README.html">Справочники</a>
+        <a href="../../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../../../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../../../reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../README.html" aria-current="location"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../../../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../../README.html">Тематические разделы</a><span aria-hidden="true">/</span><a href="../README.html">Дообучение и контрольные опыты</a></nav><h1 class="page-title">make_training_report.py</h1><p class="material-path"><code>sections/03_training/scripts/make_training_report.py</code><a download href="../../../../downloads/sections/03_training/scripts/make_training_report.py">Скачать файл</a></p><article class="prose"><pre><code>#!/usr/bin/env python3
+&quot;&quot;&quot;Tables of the training experiments E1-E5 (runs/*/metrics.jsonl) -&gt; reports/TRAINING_RESULTS.md. Needs only numpy + pandas (works without data and GPU).
+
+  python sections/03_training/scripts/make_training_report.py
+
+Only VAL accuracy is used (the test columns of runs/*/metrics.jsonl stay sealed until the final stage). Dev protocols, one seed:
+the differences below ~2 pp are inside the noise of these protocols and must not be over-interpreted.
+&quot;&quot;&quot;
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
+from shared.lt import report as R  # noqa: E402
+from shared.lt.run_paths import run_log  # noqa: E402
+
+
+def md(df, nd=3):
+    d = df.reset_index() if df.index.names[0] is not None else df.copy()
+    for c in d.columns:
+        if d[c].dtype.kind == &quot;f&quot;:
+            d[c] = d[c].map(lambda x: &quot;&quot; if pd.isna(x) else f&quot;{x:.{nd}f}&quot;)
+    d = d.fillna(&quot;&quot;).astype(str)
+    return &quot;\n&quot;.join([&quot;| &quot; + &quot; | &quot;.join(map(str, d.columns)) + &quot; |&quot;, &quot;|&quot; + &quot;---|&quot; * len(d.columns)] + [&quot;| &quot; + &quot; | &quot;.join(r) + &quot; |&quot; for r in d.values])
+
+
+def has(exp):
+    return run_log(exp).exists()
+
+
+def main():
+    out = [&quot;# Дообучение и настройки моделей. Эксперименты E1–E5 на валидации\n&quot;,
+           &quot;Сгенерировано `sections/03_training/scripts/make_training_report.py` из `runs/*/metrics.jsonl`. Метрика — **val accuracy**, среднее по протоколам внутри датасета, затем по датасетам (`mean`). &quot;
+           &quot;Один seed; разброс между инициализациями не измерялся. Небольшие различия на валидации следует читать как описательные. Итоговый тест не использовался.\n&quot;]
+    if has(&quot;e1_screen&quot;):
+        d = R.load(&quot;e1_screen&quot;)
+        out += [&quot;## E1. Отбор бэкбонов (замороженные, головы mean / cov)\n&quot;, md(R.table(d, [&quot;backbone&quot;, &quot;head&quot;]).round(3)), &quot;&quot;]
+    if has(&quot;e2_tune&quot;):
+        d = R.load(&quot;e2_tune&quot;)
+        out += [&quot;## E2. Рецепты дообучения (ft / lp-ft / LoRA × lr)\n&quot;, md(R.table(d, [&quot;backbone&quot;, &quot;mode&quot;, &quot;lr_bb&quot;, &quot;lr_lora&quot;]).round(3)), &quot;&quot;]
+    if has(&quot;e3_head&quot;):
+        d = R.load(&quot;e3_head&quot;)
+        out += [&quot;## E3. Варианты cov-головы (замороженный бэкбон)\n&quot;, md(R.table(d, [&quot;backbone&quot;, &quot;head&quot;]).round(3)), &quot;&quot;]
+    if has(&quot;e4_pre&quot;):
+        d = R.load(&quot;e4_pre&quot;); d[&quot;variant&quot;] = d.tag.str.rsplit(&quot;__&quot;, n=1).str[-1]
+        t = d.groupby([&quot;backbone&quot;, &quot;head&quot;, &quot;variant&quot;, &quot;dataset&quot;]).val_acc.mean().unstack(&quot;dataset&quot;); t[&quot;mean&quot;] = t.mean(axis=1)
+        out += [&quot;## E4. Доменное предобучение (poolB → группа A: DTD, FMD, Leather), замороженный бэкбон\n&quot;,
+                &quot;`base` — исходные веса; `pre` — после доменного предобучения (H5+H8); `pre_proj` — то же + проекции cov-головы из предобучения (только у головы `cov` d=48, &quot;
+                &quot;у остальных проекции другой формы и не загружаются).\n&quot;, md(t.round(3)), &quot;&quot;]
+        b = d[d.variant == &quot;base&quot;].set_index([&quot;backbone&quot;, &quot;head&quot;, &quot;dataset&quot;, &quot;protocol&quot;]).val_acc
+        rows = []
+        for v in (&quot;pre&quot;, &quot;pre_proj&quot;):
+            x = d[d.variant == v].set_index([&quot;backbone&quot;, &quot;head&quot;, &quot;dataset&quot;, &quot;protocol&quot;]).val_acc
+            diff = ((x - b).dropna() * 100).rename(&quot;d_pp&quot;).reset_index()
+            diff[&quot;variant&quot;] = v; rows.append(diff)
+        dd = pd.concat(rows)
+        p = dd.groupby([&quot;variant&quot;, &quot;backbone&quot;, &quot;head&quot;, &quot;dataset&quot;]).d_pp.mean().unstack(&quot;dataset&quot;); p[&quot;mean&quot;] = p.mean(axis=1)
+        out += [&quot;Разность с `base`, п.п. (val, среднее по протоколам):\n&quot;, md(p, 2),
+                f&quot;\nПротоколов (датасет × split) с улучшением относительно base: {int((dd.d_pp &gt; 0).sum())} из {len(dd)}.\n&quot;]
+    if has(&quot;e5_combo&quot;):
+        d = R.load(&quot;e5_combo&quot;); d[&quot;aug&quot;] = d.tag.str.rsplit(&quot;__&quot;, n=1).str[-1]
+        t = d.groupby([&quot;backbone&quot;, &quot;head&quot;, &quot;aug&quot;, &quot;dataset&quot;]).val_acc.mean().unstack(&quot;dataset&quot;); t[&quot;mean&quot;] = t.mean(axis=1)
+        out += [f&quot;## E5. Компоненты поверх лучших рецептов дообучения ({len(d)} запусков)\n&quot;,
+                &quot;Рецепты: DINOv2-S — LoRA (lr 3e-4), EfficientNet-B0 — полное дообучение (lr 1e-4). aug: none / photo (фотометрические) / scale (масштаб 0.6–1) / both.\n&quot;,
+                md(t.round(3)), &quot;&quot;]
+        p = d.pivot_table(index=[&quot;backbone&quot;, &quot;dataset&quot;, &quot;protocol&quot;, &quot;aug&quot;], columns=&quot;head&quot;, values=&quot;val_acc&quot;)
+        if {&quot;mean&quot;, &quot;cov-d24-nln&quot;} &lt;= set(p.columns):
+            h = ((p[&quot;cov-d24-nln&quot;] - p[&quot;mean&quot;]) * 100).groupby([&quot;backbone&quot;, &quot;dataset&quot;]).mean().unstack(&quot;dataset&quot;); h[&quot;mean&quot;] = h.mean(axis=1)
+            out += [&quot;Вклад cov-головы (`cov-d24-nln` − `mean`), п.п.:\n&quot;, md(h, 2), &quot;&quot;]
+        q = d.pivot_table(index=[&quot;backbone&quot;, &quot;head&quot;, &quot;dataset&quot;, &quot;protocol&quot;], columns=&quot;aug&quot;, values=&quot;val_acc&quot;)
+        if &quot;none&quot; in q.columns and q.shape[1] &gt; 1:
+            a = pd.concat({k: (q[k] - q[&quot;none&quot;]) * 100 for k in q.columns if k != &quot;none&quot;}, axis=1).groupby([&quot;backbone&quot;, &quot;head&quot;]).mean()
+            out += [&quot;Вклад аугментаций (минус `none`), п.п., среднее по датасетам и протоколам:\n&quot;, md(a, 2), &quot;&quot;]
+    (ROOT / &quot;reports&quot; / &quot;training&quot; / &quot;TRAINING_RESULTS.md&quot;).write_text(&quot;\n&quot;.join(out) + &quot;\n&quot;)
+    print(&quot;reports/training/TRAINING_RESULTS.md written&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre></article>
+      <footer class="footer"><a href="../../../../index.html">Атлас текстур</a><a href="../../../../project.html">Документация проекта</a></footer>
+    </main>
+    
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

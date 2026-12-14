@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="ru" data-root="../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>EDA: паспорт датасетов (Kylberg, KTH-TIPS2-b, DTD, Leather, PyAFBF) · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../ui/site.css">
+  <script defer src="../../../ui/search-index.js"></script>
+  <script defer src="../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../README.html">Результаты экспериментов</a>
+        <a href="../../docs/reference/README.html">Справочники</a>
+        <a href="../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../README.html" aria-current="location"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../sections/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../README.html">Результаты экспериментов</a><span aria-hidden="true">/</span><a href="README.html">Аудит данных</a></nav><h1 class="page-title">EDA: паспорт датасетов (Kylberg, KTH-TIPS2-b, DTD, Leather, PyAFBF)</h1><article class="prose"><p>Сгенерировано <code>sections/01_data/scripts/make_eda_report.py</code>; прогон 2026-10-21. Это закрытый результат этапа «данные»: на него опираются бейзлайны, устойчивость и дальнейшие эксперименты.
+Основная задача — классификация; PyAFBF (синтетика, непрерывные метки) отложен под регрессию.</p>
+<h2 id="1-сводка">1. Сводка</h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>датасет</th>
+<th>файлов (исключено)</th>
+<th>классов</th>
+<th>на класс</th>
+<th>ширина × высота, px</th>
+<th>режим</th>
+<th>группа утечки</th>
+<th>train / val / test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kylberg</td>
+<td>4480 (0)</td>
+<td>28</td>
+<td>160–160</td>
+<td>576–576 × 576–576</td>
+<td>L</td>
+<td>класс+исходный снимок (112)</td>
+<td>2240 / 1120 / 1120</td>
+</tr>
+<tr>
+<td>KTH-TIPS2-b</td>
+<td>4752 (0)</td>
+<td>11</td>
+<td>432–432</td>
+<td>71–291 × 85–299</td>
+<td>RGB</td>
+<td>физический образец (44)</td>
+<td>2376 / 1188 / 1188</td>
+</tr>
+<tr>
+<td>DTD</td>
+<td>5558 (82)</td>
+<td>47</td>
+<td>110–120</td>
+<td>271–849 × 231–701</td>
+<td>RGB</td>
+<td>изображение (официальный split1)</td>
+<td>1880 / 1838 / 1840</td>
+</tr>
+<tr>
+<td>Leather</td>
+<td>3600 (0)</td>
+<td>6</td>
+<td>600–600</td>
+<td>227–4608 × 227–3288</td>
+<td>RGB</td>
+<td>кластер почти-копий (3027)</td>
+<td>2160 / 720 / 720</td>
+</tr>
+</tbody>
+</table></div>
+<p>Файлы с <code>exclude = True</code> (DTD: 9 точных md5-дубликатов + 73 почти-копии val/test в train) в обучении и оценке не используются (<code>splits/baseline_audit/manifest.csv</code>).</p>
+<p>Низкоуровневые статистики (подвыборка ≤ 1500 изображений на датасет, серый, 200×200):</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>датасет</th>
+<th>средняя яркость</th>
+<th>RMS-контраст</th>
+<th>p99−p1</th>
+<th>энтропия</th>
+<th>дисперсия лапласиана</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kylberg</td>
+<td>127.0 ± 0.1</td>
+<td>37.0 ± 2.9</td>
+<td>150</td>
+<td>7.00</td>
+<td>2258</td>
+</tr>
+<tr>
+<td>KTH-TIPS2-b</td>
+<td>116.8 ± 20.9</td>
+<td>26.4 ± 15.6</td>
+<td>116</td>
+<td>6.40</td>
+<td>2447</td>
+</tr>
+<tr>
+<td>DTD</td>
+<td>124.2 ± 42.1</td>
+<td>41.3 ± 18.3</td>
+<td>161</td>
+<td>6.73</td>
+<td>2832</td>
+</tr>
+<tr>
+<td>Leather</td>
+<td>92.7 ± 37.5</td>
+<td>6.5 ± 3.2</td>
+<td>30</td>
+<td>4.54</td>
+<td>252</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="2-паспорта">2. Паспорта</h2>
+<h3 id="kylberg-dataarchive-версия-без-поворотов">Kylberg (<code>data/archive</code>, версия без поворотов)</h3>
+<ul>
+<li>28 классов × 160 PNG 576×576, градации серого; имена <code>класс-снимок-pNNN</code>: 4 исходных снимка (a–d) × 40 патчей на класс. Это не материалы, а «домашние» текстуры (ткани, зёрна, камни, стены).</li>
+<li>Яркость нормирована самим датасетом (среднее 126.97 ± 0.08), поэтому яркость сама по себе не отличает классы, но контраст/энтропия отличают: 4 простых признака дают 0.64 (случайный 0.036).</li>
+<li>Патчи одного снимка не пересекаются на уровне пикселей (медиана ближайшего расстояния 1.35 внутри снимка и 1.34 между снимками); наивный случайный CV завышает accuracy лишь на 0.2–0.8 п.п. Защита по снимку (a–d) — дешёвая страховка, не критичная.</li>
+<li>Условий съёмки (освещение, масштаб) в метках нет; снимок (a–d) из эмбеддинга на новых классах не предсказывается (0.247 при случайном 0.25).</li>
+<li>Для сравнения методов датасет слабо подходит: ручные признаки 0.99, CNN ≈ 1.0 (потолок).</li>
+</ul>
+<h3 id="kth-tips2-b-datakth-tips2-b-зеркало-mayank-gubba-не-официальный-архив">KTH-TIPS2-b (<code>data/KTH-TIPS2-b</code>, зеркало mayank-gubba, не официальный архив)</h3>
+<ul>
+<li>11 материалов × 4 физических образца × 108 кадров (9 масштабов × 12 <code>im</code>) = 4752 RGB PNG; 4519 кадров 200×200, 233 другого размера (ширина 71–291, высота 85–299; доля таких растёт с масштабом: 0.2% при scale 2 → 15% при scale 10).</li>
+<li>Образцы одного материала реально различаются (corduroy c ≈ 35 по яркости против ≈ 127 у a; wool d ≈ 65 против ≈ 118). В эмбеддинге физический образец объясняет 47% дисперсии, класс — 33%, масштаб и <code>im</code> — по ≈ 1%.</li>
+<li>Протокол: leave-one-sample-out по буквам a–d (обучение на 3 образцах каждого материала, тест на 4-м). Наивный случайный CV завышает accuracy на 15–18 п.п.</li>
+<li><strong>Структура <code>im</code> (данные, не документация):</strong> сайт KTH недоступен (502), архивная копия закрыта для запросов. Высокочастотная текстура кадров делится на 3 группы по 4 кадра с общей геометрией — {1,2,3,10}, {4,5,6,11}, {7,8,9,12} (<code>pose_group</code>; две независимые кластеризации; ближайший по корреляции кадр лежит в своей группе в 51% против 27% случайно). Индекс освещения <code>illum_idx</code> — слабая гипотеза (периодичность контраста внутри троек). Прежнее допущение <code>(im−1)//3 = освещение</code> данными не поддерживается.</li>
+<li>Масштаб: центроид спектра растёт с 10.7 (scale 2) до 13.8 (scale 8) и затем выходит на плато (Spearman 0.20); условия (масштаб, <code>im</code>, образец) из эмбеддинга на новых материалах почти не предсказываются (масштаб 0.16 при случайном 0.11; <code>im</code> 0.11 при 0.08).</li>
+</ul>
+<h3 id="dtd-datadtddtd">DTD (<code>data/dtd/dtd</code>)</h3>
+<ul>
+<li>47 классов-атрибутов × 120 JPEG (RGB), меньшая сторона 231–778 px (медиана 425), большая до 900 (849 у неисключённых файлов), аспект медианно 1.18 (8.8% &gt; 1.5); 10 официальных сплитов (по 40/40/40 на класс).</li>
+<li>Утечки в <code>split1</code>: 9 групп точных дубликатов и ещё 73 почти-копии val/test в train (все помечены <code>exclude</code>).</li>
+<li>Метки неоднозначны: у 15.9% изображений &gt;1 атрибута (<code>labels_joint_anno.txt</code>: polka-dotted+dotted, lined+banded, banded+striped, stained/smeared/marbled+blotchy, braided+woven); доля неоднозначных изображений класса связана с трудностью класса (Spearman −0.54 с F1 CNN, 47 классов).</li>
+<li>Shortcut по яркости/контрасту почти отсутствует (4 простых признака 0.078 при случайном 0.021). Условия съёмки неизвестны («в дикой природе»).</li>
+</ul>
+<h3 id="leather-dataleather-kaggle-praveen2084-не-из-исходного-плана">Leather (<code>data/leather</code>, Kaggle praveen2084; не из исходного плана)</h3>
+<ul>
+<li>6 классов × 600 JPEG (227×227 RGB; 2 файла 4608×3288): 5 типов дефектов + <code>non_defective</code>. Уникальных файлов 3054 (в <code>growth_marks</code> 286 из 600, в <code>non_defective</code> 370).</li>
+<li>У 3.5% снимков есть повёрнутая/отражённая/пере-кодированная копия в другом fold; группы — кластеры почти-копий (3027).</li>
+<li><strong>Сильный shortcut:</strong> цвет (mean RGB, HSV) один даёт RF accuracy 0.97, освещение 0.84, mean+std 0.80; текстура поверх цвета ничего не добавляет. Класс, вероятно, определяется образцом кожи (куски неизвестны). Классы различаются по яркости (131 → 59) при низком контрасте (RMS ≈ 6.5). Метаданные JPEG у всех классов одинаковы.</li>
+<li>Эмбеддинг: класс объясняет лишь 10% дисперсии. Перенос внутри класса «тёмные → яркие» разрушает и ручные признаки (0.34–0.44), и CNN (0.23–0.39).</li>
+</ul>
+<h3 id="pyafbf-datapyafbf-kaggle-frdricrichard-для-будущей-регрессии">PyAFBF (<code>data/pyafbf</code>, Kaggle frdricrichard; для будущей регрессии)</h3>
+<ul>
+<li>20000 синтетических 16-битных PNG 64×64 + <code>features.csv</code> (индекс Хёрста, длина и центр argmin, размах Хёрста); классов нет. Строка таблицы ↔ картинка подтверждена косвенно (Spearman индекса Хёрста и log-резкости −0.97). <code>Image.convert(&quot;L&quot;)</code> портит 16-бит — использовать <code>eda_utils.to_gray</code>.</li>
+</ul>
+<h2 id="3-условия-съёмки-как-возможный-shortcut">3. Условия съёмки как возможный shortcut</h2>
+<p>Доля дисперсии эмбеддинга ResNet-50 (PCA-50, RGB), объяснённая фактором (η²):</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>датасет</th>
+<th>класс</th>
+<th>физический образец / исходный снимок</th>
+<th>масштаб</th>
+<th>im</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kylberg</td>
+<td>0.66</td>
+<td>0.002 (снимок a–d)</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>KTH-TIPS2-b</td>
+<td>0.33</td>
+<td>0.47 (образец)</td>
+<td>0.011</td>
+<td>0.008</td>
+</tr>
+<tr>
+<td>DTD</td>
+<td>0.25</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Leather</td>
+<td>0.10</td>
+<td>— (кусок кожи неизвестен)</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>Завышение accuracy наивным случайным CV относительно честного протокола:</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>датасет</th>
+<th>модель</th>
+<th>случайный CV</th>
+<th>честный протокол</th>
+<th>завышение, п.п.</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kylberg</td>
+<td>LBP+GLCM LR</td>
+<td>0.996</td>
+<td>0.989</td>
+<td>0.8</td>
+</tr>
+<tr>
+<td>Kylberg</td>
+<td>ResNet-50 l4 probe</td>
+<td>0.999</td>
+<td>0.998</td>
+<td>0.2</td>
+</tr>
+<tr>
+<td>KTH-TIPS2-b</td>
+<td>LBP+GLCM LR</td>
+<td>0.881</td>
+<td>0.697</td>
+<td>18.4</td>
+</tr>
+<tr>
+<td>KTH-TIPS2-b</td>
+<td>ResNet-50 l4 probe</td>
+<td>0.996</td>
+<td>0.845</td>
+<td>15.1</td>
+</tr>
+<tr>
+<td>Leather</td>
+<td>LBP+GLCM LR</td>
+<td>0.733</td>
+<td>0.722</td>
+<td>1.1</td>
+</tr>
+<tr>
+<td>Leather</td>
+<td>ResNet-50 l4 probe</td>
+<td>0.920</td>
+<td>0.906</td>
+<td>1.4</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="4-протокол-разбиений-и-аудит-утечек">4. Протокол разбиений и аудит утечек</h2>
+<ul>
+<li>Единый манифест <code>splits/baseline_audit/manifest.csv</code>: Kylberg и KTH — leave-one-fold-out по a–d (4 fold) и фиксированный сплит a,b / c / d; Leather — StratifiedGroupKFold(5) по кластерам почти-копий; DTD — официальный split1.</li>
+<li>Аудит (<code>sections/01_data/scripts/leakage_check.py</code>): md5, почти-копии с учётом поворотов/отражений (дескриптор без освещения, порог откалиброван на искусственных копиях), отдельная проверка сдвигов у Leather. Kylberg и KTH — утечек нет; DTD и Leather исправлены. Не ловятся сдвинутые/обрезанные копии (проверено только для Leather).</li>
+</ul>
+<h2 id="5-что-подтверждено-а-что-нет">5. Что подтверждено, а что нет</h2>
+<p>Подтверждено: структура и баланс всех датасетов (в том числе целостность KTH-зеркала по манифесту и git-хешам), отсутствие утечек между фолдами после правок, KTH: образцы принципиально различаются, Leather: shortcut по цвету/освещению, DTD: неоднозначность меток.
+Не подтверждено / оставлено как гипотеза: соответствие <code>im</code> освещению и позе (только данные-управляемая гипотеза); исходные куски кожи Leather; независимая сверка KTH-зеркала с официальным архивом; условия съёмки DTD.</p>
+<h2 id="6-где-что-лежит">6. Где что лежит</h2>
+<p><code>splits/baseline_audit/manifest.csv</code>, <code>splits/baseline_audit/near_dup.csv</code> · <code>sections/01_data/scripts/build_manifest.py</code>, <code>leakage_check.py</code>, <code>conditions_eda.py</code>, <code>shortcut_check.py</code>, <code>make_eda_report.py</code> · <code>sections/01_data/reference/01_eda_textures.ipynb</code> (инвентаризация, статистики, примеры) ·
+<code>reports/data_audit/conditions/</code>, <code>reports/data_audit/leakage/</code>, <code>reports/data_audit/shortcut/</code>, <code>reports/data_audit/figures/</code> (рис. 01–11, 14, 20, 21 — EDA).</p>
+</article>
+      <footer class="footer"><a href="../../../index.html">Атлас текстур</a><a href="../../../project.html">Документация проекта</a></footer>
+    </main>
+    <aside class="toc"><nav aria-label="На этой странице"><p>На этой странице</p><a href="#1-сводка">1. Сводка</a><a href="#2-паспорта">2. Паспорта</a><a href="#3-условия-съёмки-как-возможный-shortcut">3. Условия съёмки как возможный shortcut</a><a href="#4-протокол-разбиений-и-аудит-утечек">4. Протокол разбиений и аудит утечек</a><a href="#5-что-подтверждено-а-что-нет">5. Что подтверждено, а что нет</a><a href="#6-где-что-лежит">6. Где что лежит</a></nav></aside>
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

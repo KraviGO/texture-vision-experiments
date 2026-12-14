@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="ru" data-root="../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>Датасеты проекта · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../ui/site.css">
+  <script defer src="../../../ui/search-index.js"></script>
+  <script defer src="../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../../reports/README.html">Результаты экспериментов</a>
+        <a href="README.html">Справочники</a>
+        <a href="../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="README.html" aria-current="location"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../../reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../sections/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../../../project.html">Документация проекта</a><span aria-hidden="true">/</span><a href="README.html">Справочники</a></nav><h1 class="page-title">Датасеты проекта</h1><article class="prose"><p>Роли: <strong>осн.</strong> — входит в среднюю метрику; <strong>sanity</strong> — только проверка, что ничего не сломалось; <strong>тест-сдвиг</strong> — только для проверки переноса;
+<strong>SSL</strong> — используется без меток для доп. предобучения; <strong>внеш.</strong> — отложенный внешний тест.</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>датасет</th>
+<th>роль</th>
+<th>классов / изображений</th>
+<th>размер кадра</th>
+<th>откуда скачан у нас</th>
+<th>официальный источник / где ещё взять</th>
+<th>лицензия</th>
+<th>кратко</th>
+<th>папка</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>DTD</strong> (Describable Textures)</td>
+<td>осн.</td>
+<td>47 / 5 640</td>
+<td>300–640 px, RGB jpg</td>
+<td>официальный архив <a href="https://www.robots.ox.ac.uk/~vgg/data/dtd/download/dtd-r1.0.1.tar.gz">dtd-r1.0.1.tar.gz</a></td>
+<td><a href="https://www.robots.ox.ac.uk/~vgg/data/dtd/">robots.ox.ac.uk/~vgg/data/dtd</a></td>
+<td>для исследований</td>
+<td>текстуры «в дикой природе», описательные атрибуты (полосатый, пятнистый…); 10 официальных сплитов</td>
+<td><code>data/dtd/dtd</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>KTH-TIPS2-b</strong></td>
+<td>осн.</td>
+<td>11 / 4 752 (44 физ. образца)</td>
+<td>200×200, RGB png</td>
+<td>зеркало <a href="https://github.com/mayank-gubba/KTH-TIPS2-b">github.com/mayank-gubba/KTH-TIPS2-b</a></td>
+<td><a href="https://www.csc.kth.se/cvap/databases/kth-tips/download.html">сайт KTH</a> (на 2026-10-29 отвечает 502); Kaggle <a href="https://www.kaggle.com/datasets/ag3ntsp1d3rx/kth-tips-2">ag3ntsp1d3rx/kth-tips-2</a></td>
+<td>см. сайт KTH</td>
+<td>материалы, по 4 образца на класс, 9 масштабов × 12 условий съёмки; главный тест «новый образец»</td>
+<td><code>data/KTH-TIPS2-b</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>FMD</strong> (Flickr Material Database)</td>
+<td>осн.</td>
+<td>10 / 1 000 (+ маски; в архиве лишние Thumbs.db и .m — игнорировать)</td>
+<td>512×384, RGB jpg</td>
+<td>официальный <a href="https://people.csail.mit.edu/celiu/CVPR2010/FMD/FMD.zip">FMD.zip</a></td>
+<td><a href="https://people.csail.mit.edu/celiu/CVPR2010/FMD/">MIT, Sharan et al.</a>; HF <a href="https://huggingface.co/datasets/mcimpoi/fmd_materials">mcimpoi/fmd_materials</a></td>
+<td>для исследований</td>
+<td>материалы на фото Flickr (стекло, кожа, дерево…), мало данных — тест на малые выборки</td>
+<td><code>data/fmd</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>GTOS-Mobile</strong></td>
+<td>осн. (сдвиг домена)</td>
+<td>31 / 93 945 train + 6 066 test</td>
+<td>train 256×256, test 256×455, RGB jpg</td>
+<td>зеркало HF <a href="https://huggingface.co/datasets/iSolver-AI/GTOS-Mobile">iSolver-AI/GTOS-Mobile</a> (parquet; число кадров совпадает с официальным)</td>
+<td><a href="http://eceweb1.rutgers.edu/vision/gts/gtos.html">проект GTOS, Rutgers</a>; <a href="https://github.com/jiaxue1993/Deep-Encoding-Pooling-Network-DEP-">OneDrive/Drive из репозитория DEP</a> (без авторизации не скачивается)</td>
+<td>Apache-2.0 (по зеркалу)</td>
+<td>покрытия земли (асфальт, трава, песок…). Train — снимки GTOS (~178 физ. образцов, разные ракурсы/освещение), test — кадры 80 видео с телефона: встроенный перенос «камера → телефон»</td>
+<td><code>data/_hf_gtos</code> → <code>data/gtos_mobile</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>MINC-2500</strong></td>
+<td>осн.</td>
+<td>23 / 57 500</td>
+<td>362×362, RGB jpg</td>
+<td>официальный <a href="http://opensurfaces.cs.cornell.edu/static/minc/minc-2500.tar.gz">minc-2500.tar.gz</a></td>
+<td><a href="http://opensurfaces.cs.cornell.edu/publications/minc/">Cornell OpenSurfaces / MINC</a></td>
+<td>для исследований</td>
+<td>крупный набор фрагментов материалов из интерьерных фото; 5 официальных сплитов</td>
+<td><code>data/minc-2500</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td><strong>Leather Defect</strong></td>
+<td>осн. (вход gray_norm)</td>
+<td>6 / 3 600 (уник. 3 054)</td>
+<td>227×227, RGB jpg</td>
+<td>Kaggle <a href="https://www.kaggle.com/datasets/praveen2084/leather-defect-classification">praveen2084/leather-defect-classification</a></td>
+<td><a href="https://ieee-dataport.org/documents/leather-defect-detection-and-classification">IEEE DataPort (Moganam)</a></td>
+<td>см. Kaggle</td>
+<td>дефекты кожи (складки, проколы…); есть дубликаты и shortcut по цвету</td>
+<td><code>data/leather</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td><strong>Kylberg</strong> (без поворотов)</td>
+<td>sanity</td>
+<td>28 / 4 480</td>
+<td>576×576, grayscale png</td>
+<td>Kaggle <a href="https://www.kaggle.com/datasets/phattanunthabarsa/kylberg-texture-dataset">phattanunthabarsa/kylberg-texture-dataset</a></td>
+<td><a href="https://www.cb.uu.se/~gustaf/texture/">cb.uu.se/~gustaf/texture</a></td>
+<td>не указана, цитировать tech report</td>
+<td>лабораторные текстуры с выровненной яркостью; все модели ≈ 1.0</td>
+<td><code>data/archive</code></td>
+</tr>
+<tr>
+<td>8</td>
+<td><strong>KTH-TIPS</strong> (оригинал)</td>
+<td>тест-сдвиг</td>
+<td>10 / 810</td>
+<td>200×200, RGB png</td>
+<td>источник копии не зафиксирован (лежала в <code>data/</code>)</td>
+<td><a href="https://www.csc.kth.se/cvap/databases/kth-tips/">сайт KTH</a></td>
+<td>см. сайт KTH</td>
+<td>предшественник KTH-TIPS2; 6 общих классов с KTH-TIPS2-b → перенос между наборами</td>
+<td><code>data/KTH_TIPS</code></td>
+</tr>
+<tr>
+<td>9</td>
+<td><strong>PyAFBF textures – set 001</strong></td>
+<td>SSL / регрессия</td>
+<td>— / 20 000 (непрерывные метки)</td>
+<td>64×64, 16-бит png</td>
+<td>Kaggle <a href="https://www.kaggle.com/datasets/frdricrichard/pyafbf-textures-set-001">frdricrichard/pyafbf-textures-set-001</a></td>
+<td>генератор <a href="https://github.com/fjprichard/PyAFBF">PyAFBF</a> (можно сгенерировать сколько угодно)</td>
+<td>CC BY-NC-SA 4.0</td>
+<td>синтетика (анизотропное фрактальное броуновское поле): индекс Хёрста и др.</td>
+<td><code>data/pyafbf</code></td>
+</tr>
+<tr>
+<td>10</td>
+<td><strong>Процедурные текстуры</strong> (будут сгенерированы)</td>
+<td>SSL</td>
+<td>— / ~50–100 тыс.</td>
+<td>224–256 px</td>
+<td>генерируются скриптом</td>
+<td>шум Перлина, фракталы, реакция-диффузия, хаотические отображения, PyAFBF</td>
+<td>своя</td>
+<td>синтетика без утечек для доп. предобучения (H5)</td>
+<td><code>data/synthetic</code></td>
+</tr>
+<tr>
+<td>11</td>
+<td><strong>Криогели ПВС</strong></td>
+<td>внеш.</td>
+<td>—</td>
+<td>—</td>
+<td>будут предоставлены</td>
+<td>—</td>
+<td>—</td>
+<td>целевая прикладная задача; не участвуют в разработке метода</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>Не удалось получить (отложено): <strong>Outex</strong> (сайт <a href="http://outex.oulu.fi">outex.oulu.fi</a> не отвечает), <strong>1200Tex</strong>; официальный архив KTH-TIPS2-b для сверки зеркала (сайт KTH, 502).</p>
+<p>Замечания к протоколам — в <code>docs/reference/research-log.md</code> §2. Загрузка проверяется по числу файлов и классов, сверка с официальными числами — в <code>reports/baselines/VERIFICATION.md</code>.</p>
+<h2 id="ручная-раскладка-для-первичного-анализа">Ручная раскладка для первичного анализа</h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Набор</th>
+<th>Ожидаемые файлы</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kylberg</td>
+<td><code>data/archive/</code> или <code>data/kylberg/</code>. Папки вида <code>&lt;класс&gt;-without-rotations/</code>, файлы вида <code>blanket1-a-p001.png</code>.</td>
+</tr>
+<tr>
+<td>KTH-TIPS2-b</td>
+<td><code>data/KTH-TIPS2-b/</code> или <code>data/kth_tips2b/</code>. Папки <code>&lt;материал&gt;/sample_&lt;id&gt;&lt;a-d&gt;/</code>, снимки вида <code>&lt;id&gt;-scale_N_im_K_col.png</code>.</td>
+</tr>
+<tr>
+<td>DTD</td>
+<td><code>data/dtd/dtd/</code>, внутри <code>images/&lt;класс&gt;/</code> и <code>labels/</code>.</td>
+</tr>
+<tr>
+<td>Leather</td>
+<td><code>data/leather/&lt;класс&gt;/*.jpg</code>.</td>
+</tr>
+<tr>
+<td>PyAFBF</td>
+<td><code>data/pyafbf/all-images/</code> и <code>data/pyafbf/features.csv</code>. В EDA 16-битные изображения читает <code>eda_utils.to_gray</code>, чтобы сохранить динамический диапазон.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Для KTH-TIPS2-b текущая копия сверена с зеркалом. Связь номера <code>im</code> с физическим освещением и позой не подтверждена метаданными. Интерпретация групп кадров описана как гипотеза в <a href="../../reports/data_audit/EDA_REPORT.html">отчёте EDA</a>. Команды проверки раскладки приведены в <a href="../run.html">руководстве по запуску</a>.</p>
+</article>
+      <footer class="footer"><a href="../../../index.html">Атлас текстур</a><a href="../../../project.html">Документация проекта</a></footer>
+    </main>
+    <aside class="toc"><nav aria-label="На этой странице"><p>На этой странице</p><a href="#ручная-раскладка-для-первичного-анализа">Ручная раскладка для первичного анализа</a></nav></aside>
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="ru" data-root="../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>Baseline: классические признаки, замороженные признаки и дообучение · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../ui/site.css">
+  <script defer src="../../../ui/search-index.js"></script>
+  <script defer src="../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../README.html">Результаты экспериментов</a>
+        <a href="../../docs/reference/README.html">Справочники</a>
+        <a href="../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../README.html" aria-current="location"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../sections/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../README.html">Результаты экспериментов</a><span aria-hidden="true">/</span><a href="README.html">Ранние базовые методы</a></nav><h1 class="page-title">Baseline: классические признаки, замороженные признаки и дообучение</h1><article class="prose"><p>Сгенерировано <code>sections/02_baselines/scripts/make_baseline_report.py</code> из <code>reports/baselines/comparison/*.csv</code> (прогон 2026-10-21). Все числа — accuracy и 95% group-bootstrap CI
+(B = 2000, группы утечки из <code>splits/baseline_audit/manifest.csv</code>; см. <code>sections/02_baselines/scripts/model_comparison.py</code>). Протокол: CV по fold (Kylberg, KTH-TIPS2-b — 4 fold «новый образец/снимок»,
+Leather — 5 fold по кластерам почти-копий), для DTD — официальный test. Один запуск (seed 0), без подбора гиперпараметров.</p>
+<h2 id="1-что-сравнивается">1. Что сравнивается</h2>
+<ul>
+<li><strong>LBP+GLCM</strong> (LR/RF) — классический бейзлайн (<code>sections/02_baselines/scripts/baseline_texture.py</code>).</li>
+<li><strong>Замороженные признаки + линейная проба</strong> (<code>sections/02_baselines/scripts/frozen_probe.py</code>): ResNet-18, ResNet-50, MobileNetV3-Large, EfficientNet-B0 (ImageNet), DINOv2 ViT-S/14 и ViT-B/14 (LVD-142M);
+<code>final</code> — пул последней стадии (ViT: CLS + средний патч), <code>multi</code> — конкатенация пулов трёх последних стадий (ViT: последних четырёх блоков); StandardScaler + L2-логрегрессия, C = 0.1.</li>
+<li><strong>Дообучение</strong> (<code>sections/02_baselines/scripts/finetune.py</code>): resnet18, mobilenet_v3_large, efficientnet_b0, 5 эпох, AdamW (lr 2e-4 тело / 2e-3 голова), косинус, label smoothing 0.1, батч 64;
+аугментации — отражения, повороты на 90°, случайный кроп 60–100% площади; <strong>без фотометрических аугментаций</strong>. Оценивается модель после последней эпохи.
+Дообучались: resnet18, mobilenet_v3_large, efficientnet_b0; остальные модели — только замороженные признаки.</li>
+<li>Входы: <code>rgb</code> и <code>gray_norm</code> (серый, z-нормировка каждого изображения, без цвета и уровня яркости/контраста); для Leather у замороженных моделей (кроме DINOv2-B) ещё <code>gray</code>, <code>rgb_gw</code>, <code>rgb_chnorm</code>.
+Изображения: центральный квадрат → 224×224.</li>
+</ul>
+<h2 id="2-карточки-моделей">2. Карточки моделей</h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>модель</th>
+<th>параметры, млн</th>
+<th>инференс, изобр./с (M3 Pro, MPS)</th>
+<th>обучение, изобр./с</th>
+<th>дообучение, всего мин</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>resnet18</td>
+<td>11.7</td>
+<td>784</td>
+<td>204</td>
+<td>12</td>
+</tr>
+<tr>
+<td>mobilenet_v3_large</td>
+<td>5.5</td>
+<td>582</td>
+<td>184</td>
+<td>11</td>
+</tr>
+<tr>
+<td>efficientnet_b0</td>
+<td>5.3</td>
+<td>402</td>
+<td>100</td>
+<td>20</td>
+</tr>
+<tr>
+<td>resnet50</td>
+<td>25.6</td>
+<td>238</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>dinov2_s14</td>
+<td>21.6</td>
+<td>122</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>dinov2_b14</td>
+<td>85.7</td>
+<td>40</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="3-основная-таблица-accuracy-95-ci-вход-rgb">3. Основная таблица: accuracy [95% CI], вход rgb</h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>модель (вход rgb)</th>
+<th>Kylberg</th>
+<th>KTH-TIPS2-b</th>
+<th>DTD</th>
+<th>Leather</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>resnet18, заморож. final</td>
+<td>0.996 [0.992, 0.999]</td>
+<td>0.846 [0.772, 0.911]</td>
+<td>0.627 [0.604, 0.648]</td>
+<td>0.933 [0.924, 0.942]</td>
+</tr>
+<tr>
+<td>resnet18, заморож. multi</td>
+<td>0.998 [0.996, 1.000]</td>
+<td>0.864 [0.782, 0.929]</td>
+<td>0.664 [0.642, 0.685]</td>
+<td>0.963 [0.956, 0.970]</td>
+</tr>
+<tr>
+<td>resnet18, дообучение</td>
+<td>0.996 [0.991, 1.000]</td>
+<td>0.798 [0.708, 0.879]</td>
+<td>0.637 [0.614, 0.658]</td>
+<td>0.943 [0.930, 0.954]</td>
+</tr>
+<tr>
+<td>mobilenet_v3_large, заморож. final</td>
+<td>0.999 [0.998, 1.000]</td>
+<td>0.846 [0.769, 0.912]</td>
+<td>0.668 [0.646, 0.691]</td>
+<td>0.951 [0.944, 0.959]</td>
+</tr>
+<tr>
+<td>mobilenet_v3_large, заморож. multi</td>
+<td>1.000 [0.999, 1.000]</td>
+<td>0.854 [0.783, 0.914]</td>
+<td>0.683 [0.661, 0.705]</td>
+<td>0.962 [0.955, 0.969]</td>
+</tr>
+<tr>
+<td>mobilenet_v3_large, дообучение</td>
+<td>0.865 [0.810, 0.918]</td>
+<td>0.819 [0.735, 0.898]</td>
+<td>0.640 [0.619, 0.662]</td>
+<td>0.858 [0.842, 0.872]</td>
+</tr>
+<tr>
+<td>efficientnet_b0, заморож. final</td>
+<td>0.997 [0.994, 0.999]</td>
+<td>0.878 [0.812, 0.934]</td>
+<td>0.672 [0.650, 0.695]</td>
+<td>0.961 [0.953, 0.967]</td>
+</tr>
+<tr>
+<td>efficientnet_b0, заморож. multi</td>
+<td>0.998 [0.995, 1.000]</td>
+<td>0.888 [0.825, 0.941]</td>
+<td>0.685 [0.664, 0.707]</td>
+<td>0.966 [0.960, 0.973]</td>
+</tr>
+<tr>
+<td>efficientnet_b0, дообучение</td>
+<td>0.992 [0.986, 0.998]</td>
+<td>0.812 [0.721, 0.891]</td>
+<td>0.624 [0.601, 0.646]</td>
+<td>0.912 [0.901, 0.923]</td>
+</tr>
+<tr>
+<td>resnet50, заморож. final</td>
+<td>0.998 [0.995, 0.999]</td>
+<td>0.845 [0.772, 0.911]</td>
+<td>0.680 [0.659, 0.701]</td>
+<td>0.906 [0.893, 0.918]</td>
+</tr>
+<tr>
+<td>resnet50, заморож. multi</td>
+<td>1.000 [1.000, 1.000]</td>
+<td>0.874 [0.801, 0.933]</td>
+<td>0.724 [0.704, 0.744]</td>
+<td>0.962 [0.956, 0.968]</td>
+</tr>
+<tr>
+<td>dinov2_s14, заморож. final</td>
+<td>1.000 [1.000, 1.000]</td>
+<td>0.918 [0.867, 0.964]</td>
+<td>0.784 [0.765, 0.802]</td>
+<td>0.952 [0.944, 0.960]</td>
+</tr>
+<tr>
+<td>dinov2_s14, заморож. multi</td>
+<td>1.000 [1.000, 1.000]</td>
+<td>0.919 [0.865, 0.965]</td>
+<td>0.785 [0.767, 0.804]</td>
+<td>0.972 [0.966, 0.978]</td>
+</tr>
+<tr>
+<td>dinov2_b14, заморож. final</td>
+<td>1.000 [1.000, 1.000]</td>
+<td>0.955 [0.916, 0.983]</td>
+<td>0.813 [0.796, 0.830]</td>
+<td>0.958 [0.951, 0.965]</td>
+</tr>
+<tr>
+<td>dinov2_b14, заморож. multi</td>
+<td>1.000 [1.000, 1.000]</td>
+<td>0.962 [0.932, 0.985]</td>
+<td>0.826 [0.810, 0.844]</td>
+<td>0.979 [0.975, 0.984]</td>
+</tr>
+<tr>
+<td>LBP+GLCM (RF)</td>
+<td>0.976 [0.962, 0.988]</td>
+<td>0.650 [0.562, 0.731]</td>
+<td>0.281 [0.261, 0.301]</td>
+<td>0.799 [0.780, 0.816]</td>
+</tr>
+<tr>
+<td>LBP+GLCM (LR)</td>
+<td>0.989 [0.981, 0.995]</td>
+<td>0.697 [0.626, 0.768]</td>
+<td>0.306 [0.285, 0.328]</td>
+<td>0.722 [0.704, 0.739]</td>
+</tr>
+<tr>
+<td>mean,std (RF)</td>
+<td>0.370 [0.324, 0.423]</td>
+<td>0.276 [0.213, 0.342]</td>
+<td>0.047 [0.037, 0.057]</td>
+<td>0.733 [0.713, 0.754]</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="4-ранг-методов-по-четырём-датасетам-rgb">4. Ранг методов по четырём датасетам (rgb)</h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>метод</th>
+<th>Kylberg</th>
+<th>KTH-TIPS2-b</th>
+<th>DTD</th>
+<th>Leather</th>
+<th>средний ранг</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>dinov2_b14 (multi)</td>
+<td>1.000</td>
+<td>0.962</td>
+<td>0.826</td>
+<td>0.979</td>
+<td>1.5</td>
+</tr>
+<tr>
+<td>dinov2_s14 (multi)</td>
+<td>1.000</td>
+<td>0.919</td>
+<td>0.785</td>
+<td>0.972</td>
+<td>2.8</td>
+</tr>
+<tr>
+<td>dinov2_b14 (final)</td>
+<td>1.000</td>
+<td>0.955</td>
+<td>0.813</td>
+<td>0.958</td>
+<td>3.8</td>
+</tr>
+<tr>
+<td>dinov2_s14 (final)</td>
+<td>1.000</td>
+<td>0.918</td>
+<td>0.784</td>
+<td>0.952</td>
+<td>5.0</td>
+</tr>
+<tr>
+<td>resnet50 (multi)</td>
+<td>1.000</td>
+<td>0.874</td>
+<td>0.724</td>
+<td>0.962</td>
+<td>5.0</td>
+</tr>
+<tr>
+<td>efficientnet_b0 (multi)</td>
+<td>0.998</td>
+<td>0.888</td>
+<td>0.685</td>
+<td>0.966</td>
+<td>5.8</td>
+</tr>
+<tr>
+<td>mobilenet_v3_large (multi)</td>
+<td>1.000</td>
+<td>0.854</td>
+<td>0.683</td>
+<td>0.962</td>
+<td>7.0</td>
+</tr>
+<tr>
+<td>resnet18 (multi)</td>
+<td>0.998</td>
+<td>0.864</td>
+<td>0.664</td>
+<td>0.963</td>
+<td>7.8</td>
+</tr>
+<tr>
+<td>efficientnet_b0 (final)</td>
+<td>0.997</td>
+<td>0.878</td>
+<td>0.672</td>
+<td>0.961</td>
+<td>8.2</td>
+</tr>
+<tr>
+<td>mobilenet_v3_large (final)</td>
+<td>0.999</td>
+<td>0.846</td>
+<td>0.668</td>
+<td>0.951</td>
+<td>9.4</td>
+</tr>
+<tr>
+<td>resnet50 (final)</td>
+<td>0.998</td>
+<td>0.845</td>
+<td>0.680</td>
+<td>0.906</td>
+<td>11.0</td>
+</tr>
+<tr>
+<td>resnet18 (final)</td>
+<td>0.996</td>
+<td>0.846</td>
+<td>0.627</td>
+<td>0.933</td>
+<td>12.2</td>
+</tr>
+<tr>
+<td>resnet18 (FT)</td>
+<td>0.996</td>
+<td>0.798</td>
+<td>0.637</td>
+<td>0.943</td>
+<td>12.9</td>
+</tr>
+<tr>
+<td>efficientnet_b0 (FT)</td>
+<td>0.992</td>
+<td>0.812</td>
+<td>0.624</td>
+<td>0.912</td>
+<td>14.0</td>
+</tr>
+<tr>
+<td>mobilenet_v3_large (FT)</td>
+<td>0.865</td>
+<td>0.819</td>
+<td>0.640</td>
+<td>0.858</td>
+<td>14.2</td>
+</tr>
+<tr>
+<td>lbp+glcm_norm (LR)</td>
+<td>0.989</td>
+<td>0.697</td>
+<td>0.306</td>
+<td>0.722</td>
+<td>16.0</td>
+</tr>
+<tr>
+<td>lbp+glcm_norm (RF)</td>
+<td>0.976</td>
+<td>0.650</td>
+<td>0.281</td>
+<td>0.799</td>
+<td>16.5</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="5-вклад-цвета-rgb--gray_norm-пп-95-ci">5. Вклад цвета: rgb − gray_norm, п.п. [95% CI]</h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>модель</th>
+<th>Kylberg</th>
+<th>KTH-TIPS2-b</th>
+<th>DTD</th>
+<th>Leather</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>resnet18 (заморож. multi)</td>
+<td>+0.0 [+0.0, +0.0] (0 внутри)</td>
+<td>+6.0 [-1.5, +13.2] (0 внутри)</td>
+<td>+6.5 [+4.5, +8.5]</td>
+<td>+6.9 [+5.7, +8.1]</td>
+</tr>
+<tr>
+<td>mobilenet_v3_large (заморож. multi)</td>
+<td>+0.0 [-0.0, +0.1] (0 внутри)</td>
+<td>+3.4 [-1.0, +7.9] (0 внутри)</td>
+<td>+4.5 [+2.5, +6.3]</td>
+<td>+8.6 [+7.3, +9.9]</td>
+</tr>
+<tr>
+<td>efficientnet_b0 (заморож. multi)</td>
+<td>-0.1 [-0.4, +0.1] (0 внутри)</td>
+<td>+8.4 [+3.0, +14.3]</td>
+<td>+6.5 [+4.5, +8.5]</td>
+<td>+10.8 [+9.3, +12.3]</td>
+</tr>
+<tr>
+<td>resnet50 (заморож. multi)</td>
+<td>+0.0 [+0.0, +0.0] (0 внутри)</td>
+<td>+3.1 [-1.6, +8.2] (0 внутри)</td>
+<td>+4.1 [+2.4, +6.0]</td>
+<td>+5.0 [+3.9, +6.1]</td>
+</tr>
+<tr>
+<td>dinov2_s14 (заморож. multi)</td>
+<td>+0.0 [+0.0, +0.0] (0 внутри)</td>
+<td>+1.8 [-2.5, +6.4] (0 внутри)</td>
+<td>+1.2 [+0.0, +2.7] (0 внутри)</td>
+<td>+5.9 [+4.8, +7.2]</td>
+</tr>
+<tr>
+<td>dinov2_b14 (заморож. multi)</td>
+<td>+0.0 [+0.0, +0.1] (0 внутри)</td>
+<td>+2.5 [+0.2, +5.3]</td>
+<td>+2.1 [+0.9, +3.3]</td>
+<td>+4.5 [+3.6, +5.4]</td>
+</tr>
+<tr>
+<td>resnet18 (дообучение)</td>
+<td>—</td>
+<td>+1.6 [-6.8, +9.3] (0 внутри)</td>
+<td>+4.0 [+2.0, +6.0]</td>
+<td>+10.7 [+9.1, +12.4]</td>
+</tr>
+<tr>
+<td>mobilenet_v3_large (дообучение)</td>
+<td>—</td>
+<td>+15.5 [+6.7, +24.7]</td>
+<td>+7.5 [+5.5, +9.5]</td>
+<td>+36.1 [+33.7, +38.6]</td>
+</tr>
+<tr>
+<td>efficientnet_b0 (дообучение)</td>
+<td>—</td>
+<td>+3.0 [-3.6, +9.9] (0 внутри)</td>
+<td>+3.9 [+2.0, +5.9]</td>
+<td>+13.1 [+11.3, +14.9]</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="6-дообучение-против-замороженных-признаков-rgb-пп-95-ci">6. Дообучение против замороженных признаков (rgb), п.п. [95% CI]</h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>модель</th>
+<th>Kylberg</th>
+<th>KTH-TIPS2-b</th>
+<th>DTD</th>
+<th>Leather</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>resnet18: дообучение − заморож. multi</td>
+<td>-0.2 [-0.8, +0.2] (0 внутри)</td>
+<td>-6.6 [-12.8, -1.3]</td>
+<td>-2.7 [-4.5, -0.9]</td>
+<td>-2.0 [-3.3, -0.9]</td>
+</tr>
+<tr>
+<td>mobilenet_v3_large: дообучение − заморож. multi</td>
+<td>-13.5 [-18.9, -8.2]</td>
+<td>-3.4 [-9.0, +1.1] (0 внутри)</td>
+<td>-4.2 [-6.1, -2.2]</td>
+<td>-10.4 [-11.9, -8.9]</td>
+</tr>
+<tr>
+<td>efficientnet_b0: дообучение − заморож. multi</td>
+<td>-0.6 [-1.3, +0.1] (0 внутри)</td>
+<td>-7.6 [-13.9, -2.3]</td>
+<td>-6.1 [-8.2, -4.2]</td>
+<td>-5.5 [-6.5, -4.4]</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="7-сравнение-бэкбонов-и-слоёв-замороженные-rgb-пп-95-ci">7. Сравнение бэкбонов и слоёв (замороженные, rgb), п.п. [95% CI]</h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>сравнение (заморож. multi, rgb)</th>
+<th>Kylberg</th>
+<th>KTH-TIPS2-b</th>
+<th>DTD</th>
+<th>Leather</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>dinov2_b14 - resnet50</td>
+<td>+0.0 [+0.0, +0.0] (0 внутри)</td>
+<td>+8.8 [+3.8, +14.8]</td>
+<td>+10.2 [+8.3, +12.2]</td>
+<td>+1.7 [+1.0, +2.5]</td>
+</tr>
+<tr>
+<td>dinov2_b14 - dinov2_s14</td>
+<td>+0.0 [+0.0, +0.0] (0 внутри)</td>
+<td>+4.3 [+1.1, +8.4]</td>
+<td>+4.1 [+2.8, +5.5]</td>
+<td>+0.8 [+0.2, +1.3]</td>
+</tr>
+<tr>
+<td>dinov2_s14 - resnet18</td>
+<td>+0.2 [+0.0, +0.4] (0 внутри)</td>
+<td>+5.5 [+1.8, +10.9]</td>
+<td>+12.1 [+10.0, +14.2]</td>
+<td>+0.9 [+0.1, +1.7]</td>
+</tr>
+<tr>
+<td>resnet18: multi − final</td>
+<td>+0.2 [+0.1, +0.4]</td>
+<td>+1.8 [-1.0, +4.5] (0 внутри)</td>
+<td>+3.8 [+2.3, +5.2]</td>
+<td>+3.0 [+2.3, +3.7]</td>
+</tr>
+<tr>
+<td>mobilenet_v3_large: multi − final</td>
+<td>+0.0 [+0.0, +0.1] (0 внутри)</td>
+<td>+0.8 [-0.4, +2.3] (0 внутри)</td>
+<td>+1.4 [+0.4, +2.5]</td>
+<td>+1.1 [+0.6, +1.5]</td>
+</tr>
+<tr>
+<td>efficientnet_b0: multi − final</td>
+<td>+0.1 [+0.0, +0.2] (0 внутри)</td>
+<td>+1.0 [+0.2, +1.9]</td>
+<td>+1.3 [+0.4, +2.2]</td>
+<td>+0.6 [+0.3, +0.9]</td>
+</tr>
+<tr>
+<td>resnet50: multi − final</td>
+<td>+0.2 [+0.1, +0.5]</td>
+<td>+2.9 [+0.1, +6.1]</td>
+<td>+4.3 [+3.0, +5.7]</td>
+<td>+5.7 [+4.6, +6.9]</td>
+</tr>
+<tr>
+<td>dinov2_s14: multi − final</td>
+<td>+0.0 [+0.0, +0.0] (0 внутри)</td>
+<td>+0.1 [-1.4, +1.8] (0 внутри)</td>
+<td>+0.1 [-1.0, +1.2] (0 внутри)</td>
+<td>+2.0 [+1.4, +2.6]</td>
+</tr>
+<tr>
+<td>dinov2_b14: multi − final</td>
+<td>+0.0 [+0.0, +0.0] (0 внутри)</td>
+<td>+0.8 [-0.4, +2.0] (0 внутри)</td>
+<td>+1.3 [+0.3, +2.4]</td>
+<td>+2.1 [+1.6, +2.7]</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="8-leather-разложение-вклада-цвета-замороженные-multi-accuracy-95-ci">8. Leather: разложение вклада цвета (замороженные multi), accuracy [95% CI]</h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>модель</th>
+<th>rgb</th>
+<th>rgb_gw</th>
+<th>rgb_chnorm</th>
+<th>gray</th>
+<th>gray_norm</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>resnet18</td>
+<td>0.963 [0.956, 0.970]</td>
+<td>0.930 [0.919, 0.941]</td>
+<td>0.888 [0.876, 0.899]</td>
+<td>0.934 [0.921, 0.946]</td>
+<td>0.895 [0.882, 0.906]</td>
+</tr>
+<tr>
+<td>mobilenet_v3_large</td>
+<td>0.962 [0.955, 0.969]</td>
+<td>0.941 [0.932, 0.949]</td>
+<td>0.912 [0.902, 0.921]</td>
+<td>0.918 [0.906, 0.930]</td>
+<td>0.876 [0.864, 0.888]</td>
+</tr>
+<tr>
+<td>efficientnet_b0</td>
+<td>0.966 [0.960, 0.973]</td>
+<td>0.931 [0.921, 0.941]</td>
+<td>0.881 [0.867, 0.893]</td>
+<td>0.927 [0.915, 0.939]</td>
+<td>0.859 [0.844, 0.873]</td>
+</tr>
+<tr>
+<td>resnet50</td>
+<td>0.962 [0.956, 0.968]</td>
+<td>0.939 [0.931, 0.947]</td>
+<td>0.928 [0.919, 0.936]</td>
+<td>0.936 [0.927, 0.944]</td>
+<td>0.912 [0.902, 0.922]</td>
+</tr>
+<tr>
+<td>dinov2_s14</td>
+<td>0.972 [0.966, 0.978]</td>
+<td>0.947 [0.939, 0.954]</td>
+<td>0.931 [0.923, 0.940]</td>
+<td>0.952 [0.941, 0.961]</td>
+<td>0.913 [0.900, 0.924]</td>
+</tr>
+<tr>
+<td>dinov2_b14</td>
+<td>0.979 [0.975, 0.984]</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>0.934 [0.926, 0.943]</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="9-выводы">9. Выводы</h2>
+<ul>
+<li><strong>Kylberg:</strong> задача фактически решена — конфигураций (модель × вход × слой) с accuracy ≥ 0.995: 25, поэтому датасет не различает модели (потолок). Классические признаки тоже близки: 0.989.</li>
+<li><strong>KTH-TIPS2-b:</strong> лучшая точечная оценка у dinov2_b14 (multi) — 0.962 [0.932, 0.985]; лучший классический вариант (LR на LBP+GLCM) — 0.697 [0.626, 0.768]; разрыв +26.6 п.п. (интервалы не пересекаются).</li>
+<li><strong>DTD:</strong> лучшая точечная оценка у dinov2_b14 (multi) — 0.826 [0.810, 0.844]; лучший классический вариант (LR на LBP+GLCM) — 0.306 [0.285, 0.328]; разрыв +52.0 п.п. (интервалы не пересекаются).</li>
+<li><strong>Leather:</strong> лучшая точечная оценка у dinov2_b14 (multi) — 0.979 [0.975, 0.984]; лучший классический вариант (RF на LBP+GLCM) — 0.799 [0.780, 0.816]; разрыв +18.1 п.п. (интервалы не пересекаются).</li>
+<li><strong>DINOv2-B против ResNet-50</strong> (замороженные признаки, rgb): Kylberg +0.0 п.п. [+0.0; +0.0] (различие не значимо); KTH-TIPS2-b +8.8 п.п. [+3.8; +14.8]; DTD +10.2 п.п. [+8.3; +12.2]; Leather +1.7 п.п. [+1.0; +2.5]. Самообучаемые признаки DINOv2 переносятся на текстуры заметно лучше ImageNet-классификаторов.</li>
+<li><strong>ViT-B против ViT-S:</strong> выигрыш значим на KTH-TIPS2-b, DTD, Leather; на остальных различие в пределах интервала.</li>
+<li><strong>Признаки с нескольких уровней</strong> (<code>multi</code>) против последнего слоя (<code>final</code>), среднее по шести моделям, п.п.: Kylberg +0.1; KTH-TIPS2-b +1.2; DTD +2.0; Leather +2.4. Для текстур мид-левел признаки полезны, особенно у ResNet-50 на Leather.</li>
+<li><strong>Вклад цвета и уровня яркости</strong> (rgb − gray_norm, замороженные, среднее по моделям, п.п.): Kylberg -0.0 (значимо у 0 из 6 моделей); KTH-TIPS2-b +4.2 (значимо у 2 из 6 моделей); DTD +4.1 (значимо у 5 из 6 моделей); Leather +6.9 (значимо у 6 из 6 моделей). Заметнее всего на Leather — подтверждает shortcut по цвету.</li>
+<li><strong>Дообучение против замороженных multi-признаков</strong> (п.п., н/з — не значимо): resnet18: Kylberg -0.2 (н/з), KTH-TIPS2-b -6.6, DTD -2.7, Leather -2.0; mobilenet_v3_large: Kylberg -13.5, KTH-TIPS2-b -3.4 (н/з), DTD -4.2, Leather -10.4; efficientnet_b0: Kylberg -0.6 (н/з), KTH-TIPS2-b -7.6, DTD -6.1, Leather -5.5.</li>
+<li><strong>Точность против стоимости</strong> (средняя accuracy по четырём датасетам, замороженные multi, rgb; параметры; скорость инференса из reports/baselines/comparison/speed.csv): dinov2_b14 0.942 (85.7 млн, 40 изобр./с), dinov2_s14 0.919 (21.6 млн, 122 изобр./с), resnet50 0.890 (25.6 млн, 238 изобр./с), efficientnet_b0 0.884 (5.3 млн, 402 изобр./с), mobilenet_v3_large 0.874 (5.5 млн, 582 изобр./с), resnet18 0.872 (11.7 млн, 784 изобр./с).</li>
+<li><strong>Надёжность цифр:</strong> на KTH-TIPS2-b всего 44 независимых образца, поэтому интервалы широкие (медианная полуширина ±6.3 п.п.); различия меньше этого не стоит интерпретировать. На DTD и Leather интервалы узкие (±1–2 п.п.).</li>
+</ul>
+<h2 id="10-границы-этапа">10. Границы этапа</h2>
+<ul>
+<li>Один seed, один гиперпараметрический режим для всех моделей; интервалы учитывают выборку тестовых групп, но не вариацию обучения и не вариацию самого сбора данных.</li>
+<li>Без фотометрических аугментаций: это отправная точка для экспериментов на устойчивость (разные освещение/масштаб, изменения яркости и контраста), а не «лучшая возможная» точность.</li>
+<li>T-CNN-2 не воспроизводился (нет статьи). Модели без дообучения: resnet50, dinov2_s14, dinov2_b14.</li>
+<li>Файлы: <code>reports/baselines/{handcrafted,cnn_probe,frozen_probe,finetune,comparison}/</code>, рисунок <code>reports/baselines/figures/30_model_comparison.png</code>, предсказания по всем методам — <code>*/predictions.csv</code>.</li>
+</ul>
+</article>
+      <footer class="footer"><a href="../../../index.html">Атлас текстур</a><a href="../../../project.html">Документация проекта</a></footer>
+    </main>
+    <aside class="toc"><nav aria-label="На этой странице"><p>На этой странице</p><a href="#1-что-сравнивается">1. Что сравнивается</a><a href="#2-карточки-моделей">2. Карточки моделей</a><a href="#3-основная-таблица-accuracy-95-ci-вход-rgb">3. Основная таблица: accuracy [95% CI], вход rgb</a><a href="#4-ранг-методов-по-четырём-датасетам-rgb">4. Ранг методов по четырём датасетам (rgb)</a><a href="#5-вклад-цвета-rgb--gray_norm-пп-95-ci">5. Вклад цвета: rgb − gray_norm, п.п. [95% CI]</a><a href="#6-дообучение-против-замороженных-признаков-rgb-пп-95-ci">6. Дообучение против замороженных признаков (rgb), п.п. [95% CI]</a><a href="#7-сравнение-бэкбонов-и-слоёв-замороженные-rgb-пп-95-ci">7. Сравнение бэкбонов и слоёв (замороженные, rgb), п.п. [95% CI]</a><a href="#8-leather-разложение-вклада-цвета-замороженные-multi-accuracy-95-ci">8. Leather: разложение вклада цвета (замороженные multi), accuracy [95% CI]</a><a href="#9-выводы">9. Выводы</a><a href="#10-границы-этапа">10. Границы этапа</a></nav></aside>
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

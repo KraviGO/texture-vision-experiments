@@ -1,0 +1,17 @@
+cue,model,acc,sd,n_features
+colour,LR,0.68,0.018,9
+colour,RF,0.972,0.007,9
+bright,LR,0.398,0.022,2
+bright,RF,0.801,0.022,2
+illum,LR,0.444,0.014,16
+illum,RF,0.836,0.019,16
+noise,LR,0.386,0.034,3
+noise,RF,0.554,0.016,3
+file,LR,0.319,0.015,10
+file,RF,0.333,0.021,10
+all non-texture cues,LR,0.825,0.014,40
+all non-texture cues,RF,0.971,0.008,40
+texture (lbp+glcm_norm),LR,0.722,0.011,72
+texture (lbp+glcm_norm),RF,0.799,0.007,72
+all cues + texture,LR,0.907,0.008,112
+all cues + texture,RF,0.963,0.003,112

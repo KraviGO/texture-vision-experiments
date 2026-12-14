@@ -1,0 +1,37 @@
+pair,n,band,features,acc
+folding_marks vs grain_off,344,102-123,mean only (matched on this),0.523
+folding_marks vs grain_off,344,102-123,bright,0.738
+folding_marks vs grain_off,344,102-123,texture (lbp+glcm_norm),0.858
+folding_marks vs pinhole,208,102-119,mean only (matched on this),0.498
+folding_marks vs pinhole,208,102-119,bright,0.69
+folding_marks vs pinhole,208,102-119,texture (lbp+glcm_norm),0.902
+grain_off vs growth_marks,408,56-123,mean only (matched on this),0.577
+grain_off vs growth_marks,408,56-123,bright,0.988
+grain_off vs growth_marks,408,56-123,texture (lbp+glcm_norm),0.987
+grain_off vs loose_grains,236,45-86,mean only (matched on this),0.713
+grain_off vs loose_grains,236,45-86,bright,0.921
+grain_off vs loose_grains,236,45-86,texture (lbp+glcm_norm),0.907
+grain_off vs non_defective,192,45-108,mean only (matched on this),0.639
+grain_off vs non_defective,192,45-108,bright,0.923
+grain_off vs non_defective,192,45-108,texture (lbp+glcm_norm),0.896
+grain_off vs pinhole,260,55-119,mean only (matched on this),0.573
+grain_off vs pinhole,260,55-119,bright,0.721
+grain_off vs pinhole,260,55-119,texture (lbp+glcm_norm),0.789
+growth_marks vs loose_grains,406,56-86,mean only (matched on this),0.547
+growth_marks vs loose_grains,406,56-86,bright,0.915
+growth_marks vs loose_grains,406,56-86,texture (lbp+glcm_norm),0.988
+growth_marks vs non_defective,302,56-108,mean only (matched on this),0.658
+growth_marks vs non_defective,302,56-108,bright,0.819
+growth_marks vs non_defective,302,56-108,texture (lbp+glcm_norm),0.912
+growth_marks vs pinhole,360,56-119,mean only (matched on this),0.647
+growth_marks vs pinhole,360,56-119,bright,0.843
+growth_marks vs pinhole,360,56-119,texture (lbp+glcm_norm),0.951
+loose_grains vs non_defective,342,30-86,mean only (matched on this),0.552
+loose_grains vs non_defective,342,30-86,bright,0.86
+loose_grains vs non_defective,342,30-86,texture (lbp+glcm_norm),0.979
+loose_grains vs pinhole,190,55-86,mean only (matched on this),0.584
+loose_grains vs pinhole,190,55-86,bright,0.962
+loose_grains vs pinhole,190,55-86,texture (lbp+glcm_norm),0.979
+non_defective vs pinhole,448,55-108,mean only (matched on this),0.65
+non_defective vs pinhole,448,55-108,bright,0.943
+non_defective vs pinhole,448,55-108,texture (lbp+glcm_norm),0.918

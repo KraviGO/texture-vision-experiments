@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru" data-root=".">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>Базовые методы · Атлас текстур</title>
+  <link rel="stylesheet" href="./ui/site.css">
+  <script defer src="./ui/search-index.js"></script>
+  <script defer src="./ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="materials/reports/README.html">Результаты экспериментов</a>
+        <a href="materials/docs/reference/README.html">Справочники</a>
+        <a href="notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="materials/docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="materials/reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="notebooks.html" aria-current="location"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="materials/sections/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="materials/docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="index.html">Главная</a><span aria-hidden="true">/</span><a href="notebooks.html">Ноутбуки</a></nav><h1 class="page-title">Базовые методы</h1><p class="page-intro">Ручные признаки, линейный зонд и первые CNN.</p><nav class="material-path" aria-label="Действия с ноутбуком"><a download href="downloads/sections/02_baselines/study.ipynb">Скачать .ipynb</a><a href="02-baselines.html">Глава книги</a></nav><article class="prose"><details class='notebook-code'><summary>Код ячейки</summary><pre><code>from pathlib import Path
+
+cwd = Path.cwd()
+ROOT = next(p for p in (cwd, *cwd.parents) if (p / &#x27;requirements.txt&#x27;).is_file() and (p / &#x27;sections&#x27;).is_dir())</code></pre></details><p>Здесь используются протоколы базового сравнения. Они дают отправную точку и демонстрируют, почему простой классификатор на хороших признаках нужен в каждом следующем сравнении.</p>
+<h2 id="021-ручные-признаки-lbp-и-glcm">02.1. Ручные признаки LBP и GLCM</h2>
+<p><strong>Вопрос.</strong> Сколько информации даёт текстура, описанная без нейросети?</p>
+<p><strong>Как проверили.</strong> LBP считает локальные рисунки яркости, GLCM — частоты соседства уровней яркости. В <a href="materials/sections/02_baselines/scripts/baseline_texture.py.html">baseline_texture.py</a> откройте <code>features()</code> и затем <code>run()</code>: дескрипторы идут в логистическую регрессию или случайный лес. Последовательность видна в <a href="materials/shared/src/texture_features.py.html">texture_features.py</a>.</p>
+<p><strong>Что получилось.</strong> В сводке базовых методов лучший LBP+GLCM дал 30,6% на DTD и 69,7% на KTH-TIPS2-b. На Kylberg ручные признаки близки к 99%. <a href="materials/reports/baselines/BASELINE_REPORT.html">Таблицы и интервалы</a> · <a href="assets/reports/baselines/figures/12_baseline_accuracy.png">График</a>.</p>
+<p><strong>Где пригодилось.</strong> Это нижняя отправная точка для DTD и KTH и быстрая проверка, что эксперимент с Kylberg работает.</p>
+<h2 id="022-замороженные-сети-и-линейный-зонд">02.2. Замороженные сети и линейный зонд</h2>
+<p><strong>Вопрос.</strong> Какие признаки уже есть в предобученном бэкбоне?</p>
+<p><strong>Как проверили.</strong> <code>extract()</code> в <a href="materials/sections/02_baselines/scripts/frozen_probe.py.html">frozen_probe.py</a> сохраняет эмбеддинги, <code>evaluate()</code> обучает линейный классификатор. <code>final</code> обозначает признаки последнего уровня, <code>multi</code> — признаки нескольких уровней. Сравнение групповых предсказаний и интервалов описано в <a href="materials/sections/02_baselines/scripts/confidence_intervals.py.html">confidence_intervals.py</a>.</p>
+<details class='notebook-code'><summary>Код ячейки</summary><pre><code>import pandas as pd
+
+rows = pd.read_csv(ROOT / &#x27;reports/baselines/FULL_SUMMARY.csv&#x27;)
+selected = rows.loc[rows.model.eq(&#x27;dinov2_b14&#x27;) &amp; rows.dataset.eq(&#x27;DTD&#x27;)]
+print(selected[[&#x27;model&#x27;, &#x27;best_config&#x27;, &#x27;acc&#x27;, &#x27;ci95&#x27;]].head().to_string(index=False))</code></pre></details><pre class='notebook-output'><code>model      best_config    acc        ci95
+dinov2_b14 rgb / multi / LR 0.8261 0.810-0.844</code></pre><p><strong>Что получилось.</strong> DINOv2-B с <code>multi</code> достиг 82,6% на DTD и 96,2% на KTH-TIPS2-b. Многоуровневые признаки в среднем дали +2,0 п.п. на DTD и +2,4 п.п. на Leather. <a href="materials/reports/baselines/FULL_SUMMARY.html">Сводка базовых методов</a> · <a href="materials/reports/baselines/comparison/paired_differences.csv.html">Парные сравнения</a>.</p>
+<p><strong>Где пригодилось.</strong> В дальнейших опытах зонд на том же бэкбоне стал обязательной точкой сравнения. DINOv2-B крупнее целевого бюджета проекта и служит ориентиром.</p>
+<h2 id="023-первое-дообучение-cnn">02.3. Первое дообучение CNN</h2>
+<p><strong>Вопрос.</strong> Лучше ли обновить веса ResNet-18, MobileNetV3-L или EfficientNet-B0 на целевом наборе?</p>
+<p><strong>Как проверили.</strong> <a href="materials/sections/02_baselines/scripts/finetune.py.html">finetune.py</a> обучал CNN по фолдам. <a href="materials/reports/baselines/FINETUNE_SUMMARY.html">FINETUNE_SUMMARY</a> связывает 72 запуска с результатами и весами.</p>
+<p><strong>Что получилось.</strong> Использованное расписание из пяти эпох в среднем уступало замороженным <code>multi</code>-признакам у всех трёх моделей. Для EfficientNet-B0 на KTH-TIPS2-b разница составила −7,6 п.п. <a href="materials/reports/baselines/CONCLUSIONS.html">Сравнение режимов</a>.</p>
+<p><strong>Где пригодилось.</strong> В E2 отдельно проверили скорость обучения и то, какие веса разрешать менять. Этот вывод относится к использованному расписанию и разбиениям.</p>
+<h3 id="сравнение-семейств-на-одном-протоколе">Сравнение семейств на одном протоколе</h3>
+<p>Смотрим лучший сохранённый результат каждого семейства для DTD на <code>split1</code>. Это описательная сводка, максимум по методам зависит от числа настроек в семействе.</p>
+<details class='notebook-code'><summary>Код ячейки</summary><pre><code>import matplotlib.pyplot as plt
+import pandas as pd
+
+methods = pd.read_csv(ROOT / &#x27;reports/baselines/comparison/all_methods.csv&#x27;)
+dtd = methods.loc[methods.dataset.eq(&#x27;DTD&#x27;) &amp; methods.protocol.eq(&#x27;fixed&#x27;)]
+print(dtd.groupby([&#x27;protocol&#x27;, &#x27;family&#x27;]).acc.max().mul(100).round(2).unstack().to_string())
+dtd.groupby([&#x27;protocol&#x27;, &#x27;family&#x27;]).acc.max().mul(100).unstack().plot.bar(
+    ylabel=&#x27;Лучший сохранённый accuracy, %&#x27;, xlabel=&#x27;Протокол&#x27;, rot=0)
+plt.show()</code></pre></details><pre class='notebook-output'><code>family    Fine-tuned  Frozen probe  LBP+GLCM
+protocol                                    
+fixed          64.02         82.61     30.92</code></pre><img src="assets/notebook/notebook-baselines/cell-9-2.png" alt="Сравнение семейств на одном протоколе" loading="lazy"></article>
+      <footer class="footer"><a href="index.html">Атлас текстур</a><a href="project.html">Документация проекта</a></footer>
+    </main>
+    <aside class="toc"><nav aria-label="На этой странице"><p>На этой странице</p><a href="#021-ручные-признаки-lbp-и-glcm">02.1. Ручные признаки LBP и GLCM</a><a href="#022-замороженные-сети-и-линейный-зонд">02.2. Замороженные сети и линейный зонд</a><a href="#023-первое-дообучение-cnn">02.3. Первое дообучение CNN</a></nav></aside>
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

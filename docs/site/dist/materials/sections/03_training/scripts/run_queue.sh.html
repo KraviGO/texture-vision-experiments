@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru" data-root="../../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>run_queue.sh · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../../ui/site.css">
+  <script defer src="../../../../ui/search-index.js"></script>
+  <script defer src="../../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../../../reports/README.html">Результаты экспериментов</a>
+        <a href="../../../docs/reference/README.html">Справочники</a>
+        <a href="../../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../../../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../../../reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../README.html" aria-current="location"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../../../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../../README.html">Тематические разделы</a><span aria-hidden="true">/</span><a href="../README.html">Дообучение и контрольные опыты</a></nav><h1 class="page-title">run_queue.sh</h1><p class="material-path"><code>sections/03_training/scripts/run_queue.sh</code><a download href="../../../../downloads/sections/03_training/scripts/run_queue.sh">Скачать файл</a></p><article class="prose"><pre><code>#!/bin/bash
+# Resumable GPU job queue. Reads sections/03_training/configs/queue.txt every cycle (append lines any time):
+#   sweep &lt;module&gt;            -&gt; python -m shared.lt.sweep &lt;module&gt; until nothing is left to run
+#   cmd &lt;output-file&gt; &lt;command...&gt; -&gt; run the command unless &lt;output-file&gt; exists
+# Waits while CUDA is unavailable, keeps retrying after crashes. Single instance (flock).
+script_dir=$(dirname &quot;$(realpath &quot;${BASH_SOURCE[0]}&quot;)&quot;)
+cd &quot;$script_dir/../../..&quot; || exit 1
+exec 9&gt;/tmp/texture_queue.lock; flock -n 9 || exit 0
+PY=.venv-linux/bin/python; LOG=logs/queue.log
+mkdir -p logs
+cuda_ok() { $PY -c &quot;import torch,sys; sys.exit(0 if torch.cuda.is_available() else 1)&quot; 2&gt;/dev/null; }
+while true; do
+  ran=0
+  while read -r kind a b rest; do
+    [ -z &quot;$kind&quot; ] &amp;&amp; continue
+    case &quot;$kind&quot; in
+      sweep) n=$($PY -m shared.lt.sweep --count &quot;$a&quot; 2&gt;/dev/null | tail -1)
+             if [ &quot;${n:-0}&quot; -gt 0 ]; then
+               until cuda_ok; do echo &quot;$(date) waiting for CUDA&quot; &gt;&gt; $LOG; sleep 60; done
+               echo &quot;$(date) sweep $a ($n to run)&quot; &gt;&gt; $LOG; $PY -m shared.lt.sweep &quot;$a&quot; &gt;&gt; logs/${a}.log 2&gt;&amp;1; ran=1; break
+             fi ;;
+      cmd)   if [ ! -f &quot;$a&quot; ]; then
+               until cuda_ok; do echo &quot;$(date) waiting for CUDA&quot; &gt;&gt; $LOG; sleep 60; done
+               echo &quot;$(date) cmd $a&quot; &gt;&gt; $LOG; eval &quot;$b $rest&quot; &gt;&gt; logs/queue_cmd.log 2&gt;&amp;1; ran=1; break
+             fi ;;
+    esac
+  done &lt; sections/03_training/configs/queue.txt
+  [ $ran -eq 0 ] &amp;&amp; sleep 120
+done
+</code></pre></article>
+      <footer class="footer"><a href="../../../../index.html">Атлас текстур</a><a href="../../../../project.html">Документация проекта</a></footer>
+    </main>
+    
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

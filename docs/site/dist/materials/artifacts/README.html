@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ru" data-root="../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>Промежуточные расчёты · Атлас текстур</title>
+  <link rel="stylesheet" href="../../ui/site.css">
+  <script defer src="../../ui/search-index.js"></script>
+  <script defer src="../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../reports/README.html">Результаты экспериментов</a>
+        <a href="../docs/reference/README.html">Справочники</a>
+        <a href="../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../sections/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../index.html">Главная</a><span aria-hidden="true">/</span>Материалы</nav><h1 class="page-title">Промежуточные расчёты</h1><article class="prose"><p>Таблицы ниже описывают локальную раскладку после подготовки данных. Готовые массивы изображений и признаков в публичный релиз не входят.</p>
+<p>Здесь лежат подготовленные изображения и признаки для повторных расчётов. Исходные изображения — в <a href="../data/README.html">data/</a>, сводки по сериям и итоговые предсказания — в <a href="../reports/README.html">reports/</a>, записи отдельных прогонов — в <a href="../runs/README.html">runs/</a>.</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Путь</th>
+<th>Содержимое</th>
+<th>Где используется</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>images/224px/</code></td>
+<td>Изображения для базовых методов в <code>.npy</code> и списки путей, задающие порядок строк.</td>
+<td><a href="../shared/src/vision_common.py.html">Загрузчик базовых моделей</a></td>
+</tr>
+<tr>
+<td><code>images/256px/</code></td>
+<td>Изображения для обучения в <code>.u8</code> с заголовком NumPy, включая <code>SYNTH</code>.</td>
+<td><a href="../shared/lt/data.py.html">Загрузчик данных</a> и GTOS-Mobile при оценке фиксированных признаков</td>
+</tr>
+<tr>
+<td><code>images/448px/</code></td>
+<td>Изображения для извлечения признаков предобученных моделей. Для MINC сохранены полный массив и массив подвыборки.</td>
+<td><a href="../sections/04_frozen/scripts/build_cache448.py.html">Подготовка изображений</a></td>
+</tr>
+<tr>
+<td><code>features/baselines/</code></td>
+<td>Признаки для ранних базовых методов и аудита данных.</td>
+<td><a href="#%D0%BF%D1%80%D0%B8%D0%B7%D0%BD%D0%B0%D0%BA%D0%B8-%D0%B4%D0%BB%D1%8F-%D0%B1%D0%B0%D0%B7%D0%BE%D0%B2%D1%8B%D1%85-%D0%BC%D0%B5%D1%82%D0%BE%D0%B4%D0%BE%D0%B2">Что внутри</a></td>
+</tr>
+<tr>
+<td><code>features/frozen_backbones/</code></td>
+<td>Сохранённые векторы по предобученным моделям, датасетам и видам кадра.</td>
+<td><a href="#%D0%BF%D1%80%D0%B8%D0%B7%D0%BD%D0%B0%D0%BA%D0%B8-%D0%BF%D1%80%D0%B5%D0%B4%D0%BE%D0%B1%D1%83%D1%87%D0%B5%D0%BD%D0%BD%D1%8B%D1%85-%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9">Что внутри</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>Имена файлов и порядок строк связывают эти массивы с <a href="../splits/README.html">разбиениями</a>. При переносе копируйте нужную подпапку вместе с соответствующими протоколами. Для чтения тематических ноутбуков достаточно сохранённых таблиц.</p>
+<h2 id="признаки-для-базовых-методов">Признаки для базовых методов</h2>
+<p>Признак — это число, которое описывает изображение. Набор чисел для одного изображения называют вектором признаков. В этих файлах уже лежат такие векторы, чтобы повторно обучать или проверять классификатор без извлечения признаков из исходных фотографий.</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Подпапка внутри <code>features/baselines/</code></th>
+<th>Пример</th>
+<th>Что лежит внутри и зачем</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>handcrafted/</code></td>
+<td><code>features.npz</code></td>
+<td>Один архив со сводными признаками по изображениям из манифеста базового сравнения. <code>lbp</code> описывает локальные узоры, <code>glcm_raw</code> и <code>glcm_norm</code> — соседство оттенков в исходном и нормированном изображении, <code>bright</code> — яркость и контраст. Поле <code>path</code> связывает строки с изображениями.</td>
+</tr>
+<tr>
+<td><code>cnn_probe/</code></td>
+<td><code>emb_DTD_rgb.npz</code></td>
+<td>Векторы признаков ResNet-50 для цветных изображений DTD. <code>X</code> — матрица признаков, <code>path</code> — путь изображения для каждой строки. В этом файле <code>X</code> содержит 5 558 строк по 3 584 числа.</td>
+</tr>
+<tr>
+<td><code>frozen_probe/</code></td>
+<td><code>emb_dinov2_b14_DTD_rgb_final.npy</code></td>
+<td>Одна матрица для выбранной сети, датасета и варианта входа. Суффикс <code>final</code> означает признаки последнего слоя, <code>multi</code> — признаки нескольких слоёв. Строки идут в порядке изображений датасета из манифеста базового сравнения после применения исключений.</td>
+</tr>
+<tr>
+<td><code>leakage/</code></td>
+<td><code>desc48.npz</code></td>
+<td>Дескрипторы квадратов 48 × 48 для поиска почти-дубликатов. Внутри <code>T</code> с дескрипторами и <code>path</code> с путями изображений.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Классификаторы и их результаты описаны в <a href="../reports/baselines/README.html">базовых методах</a>, а поиск копий — в <a href="../reports/data_audit/README.html">аудите данных</a>.</p>
+<h2 id="признаки-предобученных-моделей">Признаки предобученных моделей</h2>
+<p>Здесь сначала выбирают папку модели, а внутри — архив для нужного набора и вида кадра. Например, <code>dinov3_sp16/DTD_224_c.npz</code> — признаки DINOv3-S+ для DTD, полученные на 224 px из целого кадра. Буква <code>f</code> означает горизонтальное отражение, <code>q</code> — усреднение признаков четырёх квадрантов. Файл с суффиксом <code>_blur</code> содержит признаки после размытия, а соседний <code>_enc.npz</code> добавляет более сложные статистики, например ковариацию.</p>
+<p>В одном <code>.npz</code> может быть несколько матриц для тех же изображений. В <code>DTD_224_c.npz</code> ключ <code>pooled</code> содержит <strong>5 640 строк по 384 числа</strong>, <code>L3_mean</code> — средние признаки по патчам на третьем блоке, <code>L3_std</code> — их разброс, <code>L3_cls</code> — глобальный токен этого блока. Классификатор читает нужные матрицы из архива.</p>
+<p>Поле <code>sel</code> связывает строки архива с источником. Для этого файла DTD <code>sel[0] = 0</code>, то есть первая строка относится к первой записи в <code>splits/dataset_protocols/DTD/items.csv</code>. Для архивов с подвыборками MINC и GTOS сначала объедините <code>train</code> и <code>val</code> из <a href="../splits/README.html#%D0%BF%D0%BE%D0%B4%D0%B2%D1%8B%D0%B1%D0%BE%D1%80%D0%BA%D0%B8-%D0%B2%D0%B0%D0%BB%D0%B8%D0%B4%D0%B0%D1%86%D0%B8%D0%B8">файла подвыборки</a> и отсортируйте индексы. <code>sel</code> указывает позицию в получившемся списке, а число на этой позиции — индекс в полной таблице <code>items.csv</code>.</p>
+<p>Отсюда и разница в числе строк DTD. В базовом сравнении применены исключения манифеста, а архив в <code>frozen_backbones/</code> хранит признаки полного списка изображений. То, какие строки идут в обучение или оценку, задаёт протокол.</p>
+<p><a href="../shared/lt/fbench.py.html">Код загрузки признаков</a> · <a href="../../06-views.html">Что дают разные виды кадра</a></p>
+</article>
+      <footer class="footer"><a href="../../index.html">Атлас текстур</a><a href="../../project.html">Документация проекта</a></footer>
+    </main>
+    <aside class="toc"><nav aria-label="На этой странице"><p>На этой странице</p><a href="#признаки-для-базовых-методов">Признаки для базовых методов</a><a href="#признаки-предобученных-моделей">Признаки предобученных моделей</a></nav></aside>
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>
