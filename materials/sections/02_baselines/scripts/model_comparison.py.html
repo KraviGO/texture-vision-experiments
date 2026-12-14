@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ru" data-root="../../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>model_comparison.py · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../../ui/site.css">
+  <script defer src="../../../../ui/search-index.js"></script>
+  <script defer src="../../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../../../reports/README.html">Результаты экспериментов</a>
+        <a href="../../../docs/reference/README.html">Справочники</a>
+        <a href="../../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../../../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../../../reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../README.html" aria-current="location"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../../../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../../README.html">Тематические разделы</a><span aria-hidden="true">/</span><a href="../README.html">Базовые методы</a></nav><h1 class="page-title">model_comparison.py</h1><p class="material-path"><code>sections/02_baselines/scripts/model_comparison.py</code><a download href="../../../../downloads/sections/02_baselines/scripts/model_comparison.py">Скачать файл</a></p><article class="prose"><pre><code>#!/usr/bin/env python3
+&quot;&quot;&quot;Comparison of all baselines with 95% group-bootstrap confidence intervals and paired differences.
+
+Families: LBP+GLCM (LR/RF), Frozen probe (6 backbones x final/multi x rgb/gray_norm/... + LR), Fine-tuned (3 CNNs x rgb/gray_norm).
+Headline protocol per dataset: cv (pooled leave-one-fold-out) for Kylberg/KTH/Leather, official test for DTD.
+Bootstrap: B = 2000 resamples of whole leakage groups (same resamples for every method of a dataset -&gt; paired differences).
+Outputs: reports/baselines/comparison/{all_methods,paired_differences,model_cards}.csv, reports/baselines/figures/30_model_comparison.png
+&quot;&quot;&quot;
+import json, sys, warnings
+from pathlib import Path
+
+import matplotlib
+matplotlib.use(&quot;Agg&quot;)
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from sklearn.metrics import f1_score
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / &quot;shared&quot; / &quot;src&quot;))
+OUT, FIG = ROOT / &quot;reports&quot; / &quot;baselines&quot; / &quot;comparison&quot;, ROOT / &quot;reports&quot; / &quot;baselines&quot; / &quot;figures&quot;
+OUT.mkdir(parents=True, exist_ok=True)
+FIG.mkdir(parents=True, exist_ok=True)
+warnings.filterwarnings(&quot;ignore&quot;)
+B, SEED, ALPHA = 2000, 0, 0.05
+HEAD = {&quot;Kylberg&quot;: &quot;cv&quot;, &quot;KTH-TIPS2-b&quot;: &quot;cv&quot;, &quot;DTD&quot;: &quot;fixed&quot;, &quot;Leather&quot;: &quot;cv&quot;}
+ORDER = list(HEAD)
+COLS = [&quot;dataset&quot;, &quot;family&quot;, &quot;method&quot;, &quot;layer&quot;, &quot;model&quot;, &quot;protocol&quot;, &quot;path&quot;, &quot;y&quot;, &quot;pred&quot;]
+
+
+def load():
+    P = []
+    h = pd.read_csv(ROOT / &quot;reports&quot; / &quot;baselines&quot; / &quot;handcrafted&quot; / &quot;predictions.csv&quot;)
+    P.append(h.assign(family=&quot;LBP+GLCM&quot;, method=h.features, layer=&quot;&quot;)[COLS])
+    f = pd.read_csv(ROOT / &quot;reports&quot; / &quot;baselines&quot; / &quot;frozen_probe&quot; / &quot;predictions.csv&quot;)
+    P.append(f.assign(family=&quot;Frozen probe&quot;, method=f.backbone + &quot; | &quot; + f.variant, model=&quot;LR&quot;)[COLS])
+    ft = OUT.parent / &quot;finetune&quot; / &quot;predictions.csv&quot;
+    if ft.exists():
+        t = pd.read_csv(ft)
+        P.append(t.assign(family=&quot;Fine-tuned&quot;, method=t.model + &quot; | &quot; + t.variant, layer=&quot;&quot;, model=&quot;FT&quot;)[COLS])
+    return pd.concat(P, ignore_index=True)
+
+
+def conf_metrics(C):
+    tp = np.diagonal(C, axis1=-2, axis2=-1)
+    row, col = C.sum(-1), C.sum(-2)
+    den = row + col
+    f1 = np.where(den &gt; 0, 2 * tp / np.maximum(den, 1), np.nan)
+    return tp.sum(-1) / np.maximum(row.sum(-1), 1), np.nanmean(f1, axis=-1)
+
+
+def main():
+    P = load()
+    grp = pd.read_csv(ROOT / &quot;splits&quot; / &quot;baseline_audit&quot; / &quot;manifest.csv&quot;).set_index([&quot;dataset&quot;, &quot;path&quot;]).group
+    rng = np.random.default_rng(SEED)
+    rows, accb, diffs = [], {}, []
+    for ds in ORDER:
+        d = P[(P.dataset == ds) &amp; (P.protocol == HEAD[ds])]
+        keys = d[[&quot;family&quot;, &quot;method&quot;, &quot;layer&quot;, &quot;model&quot;]].drop_duplicates().itertuples(index=False, name=None)
+        keys = sorted(keys)
+        paths = np.sort(d[(d.family == keys[0][0]) &amp; (d.method == keys[0][1]) &amp; (d.layer == keys[0][2]) &amp; (d.model == keys[0][3])].path.unique())
+        gid = pd.factorize(pd.Series([grp[(ds, p)] for p in paths]))[0]
+        G, n, K = gid.max() + 1, len(paths), int(d.y.max()) + 1
+        W = rng.multinomial(G, np.full(G, 1 / G), size=B).astype(np.float32)
+        for key in keys:
+            q = d[(d.family == key[0]) &amp; (d.method == key[1]) &amp; (d.layer == key[2]) &amp; (d.model == key[3])].set_index(&quot;path&quot;)
+            if len(q) != n:
+                print(&quot;skip (incomplete)&quot;, ds, key, len(q), &quot;of&quot;, n)
+                continue
+            q = q.loc[paths]
+            y, pr = q.y.values, q.pred.values
+            Cg = np.bincount(gid * K * K + y * K + pr, minlength=G * K * K).reshape(G, K * K).astype(np.float32)
+            a0, f0 = conf_metrics(Cg.sum(0).reshape(K, K))
+            assert abs(a0 - (y == pr).mean()) &lt; 1e-6 and abs(f0 - f1_score(y, pr, average=&quot;macro&quot;)) &lt; 1e-6
+            ab, fb = conf_metrics((W @ Cg).reshape(B, K, K))
+            accb[(ds, key)] = ab
+            lo, hi = np.percentile(ab, [2.5, 97.5]); flo, fhi = np.percentile(fb, [2.5, 97.5])
+            rows.append(dict(dataset=ds, protocol=HEAD[ds], family=key[0], method=key[1], layer=key[2], model=key[3], n=n, groups=int(G),
+                             acc=a0, acc_lo=lo, acc_hi=hi, f1=f0, f1_lo=flo, f1_hi=fhi))
+        print(&quot;bootstrapped&quot;, ds, f&quot;(n={n}, groups={G}, methods={sum(1 for r in rows if r[&#x27;dataset&#x27;] == ds)})&quot;, flush=True)
+    R = pd.DataFrame(rows)
+    R.round(4).to_csv(OUT / &quot;all_methods.csv&quot;, index=False)
+
+    def pair(ds, name, a, b):
+        if (ds, a) in accb and (ds, b) in accb:
+            dd = accb[(ds, a)] - accb[(ds, b)]
+            lo, hi = np.percentile(dd, [2.5, 97.5])
+            pa = R[(R.dataset == ds) &amp; (R.family == a[0]) &amp; (R.method == a[1]) &amp; (R.layer == a[2]) &amp; (R.model == a[3])].acc.iloc[0]
+            pb = R[(R.dataset == ds) &amp; (R.family == b[0]) &amp; (R.method == b[1]) &amp; (R.layer == b[2]) &amp; (R.model == b[3])].acc.iloc[0]
+            diffs.append(dict(dataset=ds, comparison=name, diff=pa - pb, lo=lo, hi=hi, excludes_zero=bool(lo &gt; 0 or hi &lt; 0)))
+
+    FP = lambda bk, v=&quot;rgb&quot;, l=&quot;multi&quot;: (&quot;Frozen probe&quot;, f&quot;{bk} | {v}&quot;, l, &quot;LR&quot;)
+    FT = lambda bk, v=&quot;rgb&quot;: (&quot;Fine-tuned&quot;, f&quot;{bk} | {v}&quot;, &quot;&quot;, &quot;FT&quot;)
+    HD = (&quot;LBP+GLCM&quot;, &quot;lbp+glcm_norm&quot;, &quot;&quot;, &quot;RF&quot;)
+    cnns = [&quot;resnet18&quot;, &quot;mobilenet_v3_large&quot;, &quot;efficientnet_b0&quot;]
+    for ds in ORDER:
+        for bk in cnns:
+            pair(ds, f&quot;fine-tuned - frozen multi, {bk} (rgb)&quot;, FT(bk), FP(bk))
+            pair(ds, f&quot;fine-tuned rgb - gray_norm, {bk}&quot;, FT(bk), FT(bk, &quot;gray_norm&quot;))
+        for bk in bb_all():
+            pair(ds, f&quot;frozen {bk}: multi - final (rgb)&quot;, FP(bk), FP(bk, l=&quot;final&quot;))
+            pair(ds, f&quot;frozen {bk}: rgb - gray_norm (multi)&quot;, FP(bk), FP(bk, &quot;gray_norm&quot;))
+            pair(ds, f&quot;frozen {bk} multi - LBP+GLCM_norm RF&quot;, FP(bk), HD)
+        pair(ds, &quot;dinov2_b14 - resnet50 (frozen multi, rgb)&quot;, FP(&quot;dinov2_b14&quot;), FP(&quot;resnet50&quot;))
+        pair(ds, &quot;dinov2_b14 - dinov2_s14 (frozen multi, rgb)&quot;, FP(&quot;dinov2_b14&quot;), FP(&quot;dinov2_s14&quot;))
+        pair(ds, &quot;dinov2_s14 - resnet18 (frozen multi, rgb)&quot;, FP(&quot;dinov2_s14&quot;), FP(&quot;resnet18&quot;))
+        pair(ds, &quot;efficientnet_b0 - resnet18 (fine-tuned rgb)&quot;, FT(&quot;efficientnet_b0&quot;), FT(&quot;resnet18&quot;))
+        pair(ds, &quot;mobilenet_v3_large - resnet18 (fine-tuned rgb)&quot;, FT(&quot;mobilenet_v3_large&quot;), FT(&quot;resnet18&quot;))
+    D = pd.DataFrame(diffs)
+    D.round(4).to_csv(OUT / &quot;paired_differences.csv&quot;, index=False)
+    return R, D
+
+
+def bb_all():
+    import backbones as bb
+    return bb.ALL
+
+
+def model_cards():
+    import backbones as bb
+    sp = pd.read_csv(ROOT / &quot;reports&quot; / &quot;baselines&quot; / &quot;frozen_probe&quot; / &quot;extraction_speed.csv&quot;).set_index(&quot;backbone&quot;) if (ROOT / &quot;reports&quot; / &quot;baselines&quot; / &quot;frozen_probe&quot; / &quot;extraction_speed.csv&quot;).exists() else None
+    runs = ROOT / &quot;reports&quot; / &quot;baselines&quot; / &quot;finetune&quot; / &quot;runs.jsonl&quot;
+    rt = pd.DataFrame(map(json.loads, runs.read_text().splitlines())).groupby(&quot;model&quot;).seconds.mean() if runs.exists() else pd.Series(dtype=float)
+    rows = []
+    for b in bb.ALL:
+        net = bb.load(b)
+        rows.append(dict(backbone=b, params_M=round(bb.n_params(net), 1), extraction_img_per_s=round(sp.img_per_s[b], 1) if sp is not None and b in sp.index else np.nan,
+                         finetune_s_per_run=round(rt[b], 0) if b in rt.index else np.nan))
+    C = pd.DataFrame(rows); C.to_csv(OUT / &quot;model_cards.csv&quot;, index=False)
+    return C
+
+
+def figure(R):
+    fig, axes = plt.subplots(2, 2, figsize=(16, 10))
+    for ax, ds in zip(axes.ravel(), ORDER):
+        d = R[(R.dataset == ds)]
+        items = []
+        hd = d[(d.family == &quot;LBP+GLCM&quot;) &amp; (d.method == &quot;lbp+glcm_norm&quot;) &amp; (d.model == &quot;RF&quot;)]
+        if len(hd): items.append((&quot;LBP+GLCM RF&quot;, hd.iloc[0], &quot;#999999&quot;))
+        for bk in [&quot;resnet18&quot;, &quot;mobilenet_v3_large&quot;, &quot;efficientnet_b0&quot;, &quot;resnet50&quot;, &quot;dinov2_s14&quot;, &quot;dinov2_b14&quot;]:
+            fp = d[(d.family == &quot;Frozen probe&quot;) &amp; (d.method == f&quot;{bk} | rgb&quot;) &amp; (d.layer == &quot;multi&quot;)]
+            if len(fp): items.append((f&quot;{bk} frozen&quot;, fp.iloc[0], &quot;#4C78A8&quot;))
+            ft = d[(d.family == &quot;Fine-tuned&quot;) &amp; (d.method == f&quot;{bk} | rgb&quot;)]
+            if len(ft): items.append((f&quot;{bk} fine-tuned&quot;, ft.iloc[0], &quot;#E45756&quot;))
+        for i, (name, r, col) in enumerate(items[::-1]):
+            ax.plot([r.acc_lo, r.acc_hi], [i, i], color=col, lw=3.5, solid_capstyle=&quot;butt&quot;); ax.plot(r.acc, i, &quot;ko&quot;, ms=4)
+        ax.set_yticks(range(len(items))); ax.set_yticklabels([n for n, _, _ in items][::-1], fontsize=8)
+        lo = min(r.acc_lo for _, r, _ in items)
+        ax.set_xlim(max(0, lo - 0.05), 1.005); ax.grid(axis=&quot;x&quot;, alpha=.4)
+        ax.set_title(f&quot;{ds} ({&#x27;CV pooled&#x27; if HEAD[ds] == &#x27;cv&#x27; else &#x27;official test&#x27;}, rgb): accuracy и 95% CI&quot;)
+    plt.tight_layout(); plt.savefig(FIG / &quot;30_model_comparison.png&quot;, dpi=130, bbox_inches=&quot;tight&quot;); plt.close()
+
+
+if __name__ == &quot;__main__&quot;:
+    R, D = main()
+    figure(R)
+    C = model_cards()
+    pd.set_option(&quot;display.width&quot;, 220, &quot;display.max_rows&quot;, 400)
+    best = R[R.model.isin([&quot;LR&quot;, &quot;RF&quot;, &quot;FT&quot;])]
+    print(&quot;\n== model cards ==\n&quot;, C.to_string(index=False))
+    for ds in ORDER:
+        d = best[best.dataset == ds].sort_values(&quot;acc&quot;, ascending=False).head(10)
+        print(f&quot;\n== {ds} [{HEAD[ds]}] top-10 ==&quot;)
+        print(d.assign(ci=lambda x: x.apply(lambda r: f&quot;[{r.acc_lo:.3f}, {r.acc_hi:.3f}]&quot;, axis=1))[[&quot;family&quot;, &quot;method&quot;, &quot;layer&quot;, &quot;model&quot;, &quot;acc&quot;, &quot;ci&quot;, &quot;f1&quot;]].round(3).to_string(index=False))
+</code></pre></article>
+      <footer class="footer"><a href="../../../../index.html">Атлас текстур</a><a href="../../../../project.html">Документация проекта</a></footer>
+    </main>
+    
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

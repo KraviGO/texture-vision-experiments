@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ru" data-root="../../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>make_robust_report.py · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../../ui/site.css">
+  <script defer src="../../../../ui/search-index.js"></script>
+  <script defer src="../../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../../../reports/README.html">Результаты экспериментов</a>
+        <a href="../../../docs/reference/README.html">Справочники</a>
+        <a href="../../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../../../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../../../reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../README.html" aria-current="location"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../../../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../../README.html">Тематические разделы</a><span aria-hidden="true">/</span><a href="../README.html">Дообучение и контрольные опыты</a></nav><h1 class="page-title">make_robust_report.py</h1><p class="material-path"><code>sections/03_training/scripts/make_robust_report.py</code><a download href="../../../../downloads/sections/03_training/scripts/make_robust_report.py">Скачать файл</a></p><article class="prose"><pre><code>#!/usr/bin/env python3
+&quot;&quot;&quot;Robustness tables R1-R6 (runs/r_robust/metrics.jsonl) -&gt; reports/training/ROBUST_RESULTS.md. Needs only numpy + pandas (no data, no GPU).
+
+  python sections/03_training/scripts/make_robust_report.py
+
+R4 (corruptions) and R3 (unseen physical sample) use VAL parts only; R1/R2/R5 use the `test_id` (same condition as training) and `test` (shifted condition) parts
+of the dedicated shift protocols - these are diagnostics, no recipe was chosen on them. The sealed test of the main protocols is never read.
+Each number is a mean over protocols of a dataset; with one seed, differences below ~2 pp are noise.
+&quot;&quot;&quot;
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
+from shared.lt import report as R  # noqa: E402
+from shared.lt.run_paths import run_log  # noqa: E402
+
+ORDER = [&quot;fz_mean&quot;, &quot;fz_cov&quot;, &quot;tn_mean&quot;, &quot;tn_cov&quot;, &quot;tn_cov_photo&quot;]
+NAMES = {&quot;fz_mean&quot;: &quot;frozen mean&quot;, &quot;fz_cov&quot;: &quot;frozen cov&quot;, &quot;tn_mean&quot;: &quot;tuned mean&quot;, &quot;tn_cov&quot;: &quot;tuned cov&quot;, &quot;tn_cov_photo&quot;: &quot;tuned cov + photo&quot;}
+
+
+def md(df, nd=3):
+    d = df.reset_index() if df.index.names[0] is not None else df.copy()
+    for c in d.columns:
+        if d[c].dtype.kind == &quot;f&quot;: d[c] = d[c].map(lambda x: &quot;&quot; if pd.isna(x) else f&quot;{x:.{nd}f}&quot;)
+    d = d.fillna(&quot;&quot;).astype(str)
+    return &quot;\n&quot;.join([&quot;| &quot; + &quot; | &quot;.join(map(str, d.columns)) + &quot; |&quot;, &quot;|&quot; + &quot;---|&quot; * len(d.columns)] + [&quot;| &quot; + &quot; | &quot;.join(r) + &quot; |&quot; for r in d.values])
+
+
+def srt(df):
+    df = df.copy(); idx = df.index.to_frame(index=False)
+    df[&quot;_o&quot;] = idx[&quot;recipe&quot;].map(ORDER.index).values; df = df.sort_values([&quot;_o&quot;]).drop(columns=&quot;_o&quot;)
+    return df
+
+
+def main():
+    f = run_log(&quot;r_robust&quot;)
+    if not f.exists(): sys.exit(&quot;runs/r_robust/metrics.jsonl not found&quot;)
+    d = R.load(&quot;r_robust&quot;); parts = d.tag.str.split(&quot;__&quot;)
+    for c in (&quot;test_id_acc&quot;, &quot;test_acc&quot;, &quot;xdomain_acc&quot;, &quot;rob&quot;, &quot;rob_clean&quot;):   # absent while the corresponding runs have not finished
+        if c not in d: d[c] = np.nan
+    d[&quot;recipe&quot;] = parts.str[-2]; d[&quot;variant&quot;] = parts.str[-1]; d[&quot;family&quot;] = d.protocol.str.replace(r&quot;_\d$&quot;, &quot;&quot;, regex=True)
+    out = [&quot;# Результаты устойчивости R1–R6\n&quot;,
+           f&quot;Сгенерировано `sections/03_training/scripts/make_robust_report.py` из `runs/r_robust/metrics.jsonl` ({len(d)} запусков). Рецепты: frozen / tuned (LoRA для DINOv2-S, полное дообучение для EfficientNet-B0) × голова mean / cov-d24-nln, &quot;
+           &quot;+ фотометрическая аугментация. R4 и R3 — val; R1/R2/R5 — диагностические shift-тесты. Один seed; разброс между инициализациями не измерялся. Небольшие различия следует читать как описательные.\n&quot;]
+    # --- R4
+    r4 = d[d.rob.notna()].copy()
+    if len(r4):
+        cor = list(next(iter(r4.rob)).keys())
+        for c in cor: r4[c] = r4.rob.map(lambda x: x.get(c, np.nan))
+        r4[&quot;mca&quot;] = r4[cor].mean(axis=1); r4[&quot;clean&quot;] = r4.rob_clean
+        g = r4.groupby([&quot;backbone&quot;, &quot;recipe&quot;, &quot;dataset&quot;])[[&quot;clean&quot;, &quot;mca&quot;] + cor].mean()
+        s = g.groupby([&quot;backbone&quot;, &quot;recipe&quot;]).mean(); s[&quot;rel_drop_%&quot;] = (1 - s.mca / s.clean) * 100
+        s = pd.concat([srt(s.loc[b]).assign(backbone=b).set_index(&quot;backbone&quot;, append=True).swaplevel() for b in s.index.get_level_values(0).unique()])
+        out += [f&quot;## R4. Тестовые искажения (val; {r4.groupby([&#x27;dataset&#x27;, &#x27;protocol&#x27;]).ngroups} протоколов, среднее по датасетам)\n&quot;,
+                &quot;`clean` — accuracy без искажений, `mca` — средняя по 12 искажениям, `rel_drop_%` — относительное падение.\n&quot;,
+                md(s[[&quot;clean&quot;, &quot;mca&quot;, &quot;rel_drop_%&quot;]].round(3), 3), &quot;&quot;,
+                &quot;Падение accuracy по искажениям, п.п. (clean − искажённая), среднее по датасетам:\n&quot;]
+        dd = s[cor].rsub(s[&quot;clean&quot;], axis=0) * 100
+        out += [md(dd.round(1), 1), &quot;&quot;]
+        t = g[&quot;mca&quot;].unstack(&quot;dataset&quot;); t[&quot;mean&quot;] = t.mean(axis=1)
+        out += [&quot;Mean corruption accuracy по датасетам:\n&quot;, md(t.round(3)), &quot;&quot;]
+        # R3 = unseen physical sample (val of the rotating folds on KTH)
+        k = d[(d.dataset == &quot;KTH-TIPS2-b&quot;) &amp; d.protocol.str.fullmatch(r&quot;f\d&quot;)]
+        if len(k):
+            out += [&quot;## R3. Новый физический образец (KTH-TIPS2-b, val ротационных фолдов f0–f3: образец не виден в обучении)\n&quot;, md(srt(k.groupby([&quot;backbone&quot;, &quot;recipe&quot;]).val_acc.mean().to_frame(&quot;val_acc&quot;)).round(3)), &quot;&quot;]
+        x = k.dropna(subset=[&quot;xdomain_acc&quot;]) if &quot;xdomain_acc&quot; in k else pd.DataFrame()
+        if len(x):
+            t = x.groupby([&quot;backbone&quot;, &quot;recipe&quot;])[[&quot;val_acc&quot;, &quot;xdomain_acc&quot;]].mean(); t[&quot;drop_pp&quot;] = (t.val_acc - t.xdomain_acc) * 100
+            out += [&quot;## R6. Перенос KTH-TIPS2-b → KTH-TIPS (6 общих классов; все изображения KTH-TIPS как тест)\n&quot;,
+                    &quot;`val_acc` — in-domain (11 классов, новый образец), `xdomain_acc` — KTH-TIPS (6 классов, другая съёмка/разрешение); числа не строго сопоставимы (разное число классов).\n&quot;,
+                    md(srt(t).round(3)), &quot;&quot;]
+    # --- R1 / R2 / R5 shifts
+    def shift(fam_list, title, note):
+        s = d[d.family.isin(fam_list) &amp; d.test_acc.notna() &amp; d.test_id_acc.notna()]
+        if not len(s): return []
+        g = s.groupby([&quot;backbone&quot;, &quot;recipe&quot;, &quot;family&quot;])[[&quot;test_id_acc&quot;, &quot;test_acc&quot;]].mean(); g[&quot;drop_pp&quot;] = (g.test_id_acc - g.test_acc) * 100
+        g[&quot;n&quot;] = s.groupby([&quot;backbone&quot;, &quot;recipe&quot;, &quot;family&quot;]).size()
+        g = g.unstack(&quot;family&quot;); g.columns = [f&quot;{b}:{a}&quot; for a, b in g.columns]
+        return [f&quot;## {title}\n&quot;, note, md(srt(g).round(3)), &quot;&quot;]
+    out += shift([&quot;scl_up&quot;, &quot;scl_dn&quot;], &quot;R1. Сдвиг масштаба (KTH-TIPS2-b)&quot;, &quot;`scl_up`: обучение на масштабах 2–4, тест 7–10; `scl_dn` — наоборот. `test_id_acc` — тот же диапазон масштабов, новый образец; `test_acc` — сдвинутый.\n&quot;)
+    out += shift([&quot;pose0&quot;, &quot;pose1&quot;, &quot;pose2&quot;], &quot;R2. Сдвиг позы/освещения (KTH-TIPS2-b)&quot;, &quot;`pose{g}`: обучение на двух группах поз/освещения, тест на третьей (с новым образцом).\n&quot;)
+    s5 = d[(d.family == &quot;dark2light&quot;) &amp; d.test_acc.notna()]
+    if len(s5):
+        g = s5.groupby([&quot;backbone&quot;, &quot;recipe&quot;, &quot;variant&quot;])[[&quot;test_id_acc&quot;, &quot;test_acc&quot;]].mean(); g[&quot;drop_pp&quot;] = (g.test_id_acc - g.test_acc) * 100
+        g = g.unstack(&quot;variant&quot;); g.columns = [f&quot;{b}:{a}&quot; for a, b in g.columns]
+        out += [&quot;## R5. Shortcut Leather: тёмные → светлые файлы\n&quot;, &quot;Обучение на самых тёмных 50 % файлов каждого класса, `test_acc` — на самых светлых 30 %; `rgb` против `gray_norm`.\n&quot;, md(srt(g).round(3)), &quot;&quot;]
+    # --- what each factor changes in robustness (paired, same backbone)
+    if len(r4):
+        base = r4.groupby([&quot;backbone&quot;, &quot;recipe&quot;])[[&quot;clean&quot;, &quot;mca&quot;]].mean(); base[&quot;drop&quot;] = base.clean - base.mca
+        rows = []
+        for bb in base.index.get_level_values(0).unique():
+            for name, a, b in [(&quot;настройка бэкбона (frozen → tuned), mean&quot;, &quot;fz_mean&quot;, &quot;tn_mean&quot;), (&quot;cov вместо mean, frozen&quot;, &quot;fz_mean&quot;, &quot;fz_cov&quot;), (&quot;cov вместо mean, tuned&quot;, &quot;tn_mean&quot;, &quot;tn_cov&quot;),
+                               (&quot;+ фотометрика (tuned cov)&quot;, &quot;tn_cov&quot;, &quot;tn_cov_photo&quot;)]:
+                if (bb, a) in base.index and (bb, b) in base.index:
+                    rows.append(dict(backbone=bb, фактор=name, d_clean_pp=(base.loc[(bb, b), &quot;clean&quot;] - base.loc[(bb, a), &quot;clean&quot;]) * 100,
+                                     d_mca_pp=(base.loc[(bb, b), &quot;mca&quot;] - base.loc[(bb, a), &quot;mca&quot;]) * 100, d_drop_pp=(base.loc[(bb, b), &quot;drop&quot;] - base.loc[(bb, a), &quot;drop&quot;]) * 100))
+        out += [&quot;## Что каждый фактор меняет в устойчивости (R4, п.п.)\n&quot;, &quot;`d_drop_pp` &lt; 0 — фактор уменьшает падение под искажениями сверх изменения чистой точности (т.е. даёт настоящую устойчивость, а не просто более высокий уровень).\n&quot;, md(pd.DataFrame(rows).round(2)), &quot;&quot;]
+    (ROOT / &quot;reports&quot; / &quot;training&quot; / &quot;ROBUST_RESULTS.md&quot;).write_text(&quot;\n&quot;.join(out) + &quot;\n&quot;)
+    print(&quot;reports/training/ROBUST_RESULTS.md written,&quot;, len(d), &quot;runs&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre></article>
+      <footer class="footer"><a href="../../../../index.html">Атлас текстур</a><a href="../../../../project.html">Документация проекта</a></footer>
+    </main>
+    
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

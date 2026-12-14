@@ -1,0 +1,82 @@
+model,dataset,input,protocol,epochs,folds,acc,ci95,macro_f1,acc_per_fold,train_min,weights_mb,weights_files,table,family,best_config,weights
+efficientnet_b0,Kylberg,rgb,cv,5.0,4.0,0.992,0.986-0.998,0.992,1.000 / 0.997 / 0.998 / 0.972,3.5190741618474326,62.8,checkpoints/baseline_finetune/efficientnet_b0__Kylberg__rgb__fold*.pt,fine-tuned,,,
+mobilenet_v3_large,Kylberg,rgb,cv,5.0,4.0,0.865,0.810-0.918,0.8422,0.851 / 0.892 / 0.892 / 0.825,2.0590872248013814,65.6,checkpoints/baseline_finetune/mobilenet_v3_large__Kylberg__rgb__fold*.pt,fine-tuned,,,
+resnet18,Kylberg,rgb,cv,5.0,4.0,0.9964,0.991-1.000,0.9964,1.000 / 0.999 / 1.000 / 0.987,2.2522456884384154,171.2,checkpoints/baseline_finetune/resnet18__Kylberg__rgb__fold*.pt,fine-tuned,,,
+efficientnet_b0,KTH-TIPS2-b,gray_norm,cv,5.0,4.0,0.7818,0.696-0.850,0.7801,0.881 / 0.734 / 0.766 / 0.746,3.758849867184957,62.4,checkpoints/baseline_finetune/efficientnet_b0__KTH-TIPS2-b__gray_norm__fold*.pt,fine-tuned,,,
+efficientnet_b0,KTH-TIPS2-b,rgb,cv,5.0,4.0,0.8117,0.721-0.891,0.8095,0.857 / 0.815 / 0.783 / 0.792,3.803483800093333,62.4,checkpoints/baseline_finetune/efficientnet_b0__KTH-TIPS2-b__rgb__fold*.pt,fine-tuned,,,
+mobilenet_v3_large,KTH-TIPS2-b,gray_norm,cv,5.0,4.0,0.6648,0.579-0.745,0.6902,0.800 / 0.662 / 0.586 / 0.611,2.2132730960845945,65.2,checkpoints/baseline_finetune/mobilenet_v3_large__KTH-TIPS2-b__gray_norm__fold*.pt,fine-tuned,,,
+mobilenet_v3_large,KTH-TIPS2-b,rgb,cv,5.0,4.0,0.8194,0.735-0.898,0.8114,0.823 / 0.856 / 0.782 / 0.816,2.1815833608309427,65.2,checkpoints/baseline_finetune/mobilenet_v3_large__KTH-TIPS2-b__rgb__fold*.pt,fine-tuned,,,
+resnet18,KTH-TIPS2-b,gray_norm,cv,5.0,4.0,0.7818,0.708-0.848,0.7794,0.894 / 0.692 / 0.781 / 0.760,2.380507206916809,170.8,checkpoints/baseline_finetune/resnet18__KTH-TIPS2-b__gray_norm__fold*.pt,fine-tuned,,,
+resnet18,KTH-TIPS2-b,rgb,cv,5.0,4.0,0.7976,0.708-0.879,0.7794,0.800 / 0.835 / 0.769 / 0.787,2.3919785539309184,170.8,checkpoints/baseline_finetune/resnet18__KTH-TIPS2-b__rgb__fold*.pt,fine-tuned,,,
+efficientnet_b0,DTD,gray_norm,fixed,5.0,1.0,0.5848,0.562-0.607,0.5796,0.585,0.5085906267166138,15.8,checkpoints/baseline_finetune/efficientnet_b0__DTD__gray_norm__fold*.pt,fine-tuned,,,
+efficientnet_b0,DTD,rgb,fixed,5.0,1.0,0.6239,0.601-0.646,0.6209,0.624,0.5058921217918396,15.8,checkpoints/baseline_finetune/efficientnet_b0__DTD__rgb__fold*.pt,fine-tuned,,,
+mobilenet_v3_large,DTD,gray_norm,fixed,5.0,1.0,0.5652,0.543-0.588,0.5569,0.565,0.30306907097498575,16.5,checkpoints/baseline_finetune/mobilenet_v3_large__DTD__gray_norm__fold*.pt,fine-tuned,,,
+mobilenet_v3_large,DTD,rgb,fixed,5.0,1.0,0.6402,0.619-0.662,0.6403,0.640,0.310527237256368,16.4,checkpoints/baseline_finetune/mobilenet_v3_large__DTD__rgb__fold*.pt,fine-tuned,,,
+resnet18,DTD,gray_norm,fixed,5.0,1.0,0.5967,0.574-0.619,0.5931,0.597,0.33416802088419595,42.8,checkpoints/baseline_finetune/resnet18__DTD__gray_norm__fold*.pt,fine-tuned,,,
+resnet18,DTD,rgb,fixed,5.0,1.0,0.637,0.614-0.658,0.6316,0.637,0.33895548184712726,42.8,checkpoints/baseline_finetune/resnet18__DTD__rgb__fold*.pt,fine-tuned,,,
+efficientnet_b0,Leather,gray_norm,cv,5.0,5.0,0.7811,0.764-0.797,0.7855,0.776 / 0.776 / 0.768 / 0.803 / 0.782,3.7622869690259297,78.0,checkpoints/baseline_finetune/efficientnet_b0__Leather__gray_norm__fold*.pt,fine-tuned,,,
+efficientnet_b0,Leather,rgb,cv,5.0,5.0,0.9117,0.901-0.923,0.9122,0.897 / 0.918 / 0.914 / 0.921 / 0.908,3.757442585627238,78.0,checkpoints/baseline_finetune/efficientnet_b0__Leather__rgb__fold*.pt,fine-tuned,,,
+mobilenet_v3_large,Leather,gray_norm,cv,5.0,5.0,0.4967,0.475-0.517,0.4906,0.553 / 0.456 / 0.463 / 0.489 / 0.524,2.2005220850308738,81.5,checkpoints/baseline_finetune/mobilenet_v3_large__Leather__gray_norm__fold*.pt,fine-tuned,,,
+mobilenet_v3_large,Leather,rgb,cv,5.0,5.0,0.8578,0.842-0.872,0.8575,0.849 / 0.878 / 0.864 / 0.854 / 0.844,2.198136786619822,81.5,checkpoints/baseline_finetune/mobilenet_v3_large__Leather__rgb__fold*.pt,fine-tuned,,,
+resnet18,Leather,gray_norm,cv,5.0,5.0,0.8361,0.819-0.852,0.8381,0.822 / 0.829 / 0.858 / 0.821 / 0.850,2.3969005783398947,213.5,checkpoints/baseline_finetune/resnet18__Leather__gray_norm__fold*.pt,fine-tuned,,,
+resnet18,Leather,rgb,cv,5.0,5.0,0.9431,0.930-0.954,0.9436,0.938 / 0.969 / 0.956 / 0.940 / 0.912,2.3991397500038145,213.5,checkpoints/baseline_finetune/resnet18__Leather__rgb__fold*.pt,fine-tuned,,,
+dinov2_b14,Kylberg,,cv,,,1.0,1.000-1.000,1.0,,,,,best_per_method,Frozen probe,gray_norm / final / LR,"checkpoints/pretrained/dinov2_vit_base_patch14.safetensors (pretrained, NOT trained; LR head not stored)"
+dinov2_s14,Kylberg,,cv,,,1.0,1.000-1.000,1.0,,,,,best_per_method,Frozen probe,gray_norm / final / LR,"checkpoints/pretrained/dinov2_vit_small_patch14.safetensors (pretrained, NOT trained; LR head not stored)"
+resnet50,Kylberg,,cv,,,1.0,1.000-1.000,1.0,,,,,best_per_method,Frozen probe,gray_norm / multi / LR,"checkpoints/pretrained/resnet50-11ad3fa6.pth (pretrained, NOT trained; LR head not stored)"
+mobilenet_v3_large,Kylberg,,cv,,,0.9998,0.999-1.000,0.9998,,,,,best_per_method,Frozen probe,rgb / multi / LR,"checkpoints/pretrained/mobilenet_v3_large-8738ca79.pth (pretrained, NOT trained; LR head not stored)"
+efficientnet_b0,Kylberg,,cv,,,0.9991,0.998-1.000,0.9991,,,,,best_per_method,Frozen probe,gray_norm / final / LR,"checkpoints/pretrained/efficientnet_b0_rwightman-7f5810bc.pth (pretrained, NOT trained; LR head not stored)"
+resnet18,Kylberg,,cv,,,0.9984,0.996-1.000,0.9984,,,,,best_per_method,Frozen probe,gray_norm / multi / LR,"checkpoints/pretrained/resnet18-f37072fd.pth (pretrained, NOT trained; LR head not stored)"
+resnet18,Kylberg,,cv,,,0.9964,0.991-1.000,0.9964,,,,,best_per_method,Fine-tuned,rgb / FT,checkpoints/baseline_finetune/resnet18__Kylberg__*.pt (trained)
+efficientnet_b0,Kylberg,,cv,,,0.992,0.986-0.998,0.992,,,,,best_per_method,Fine-tuned,rgb / FT,checkpoints/baseline_finetune/efficientnet_b0__Kylberg__*.pt (trained)
+lbp+glcm_raw,Kylberg,,cv,,,0.9895,0.982-0.996,0.9895,,,,,best_per_method,LBP+GLCM,lbp+glcm_raw / LR,no weights (hand-crafted features)
+lbp+glcm_norm,Kylberg,,cv,,,0.9886,0.981-0.995,0.9886,,,,,best_per_method,LBP+GLCM,lbp+glcm_norm / LR,no weights (hand-crafted features)
+lbp,Kylberg,,cv,,,0.9681,0.953-0.981,0.9682,,,,,best_per_method,LBP+GLCM,lbp / LR,no weights (hand-crafted features)
+glcm_norm,Kylberg,,cv,,,0.956,0.937-0.972,0.9556,,,,,best_per_method,LBP+GLCM,glcm_norm / LR,no weights (hand-crafted features)
+glcm_raw,Kylberg,,cv,,,0.9554,0.937-0.971,0.955,,,,,best_per_method,LBP+GLCM,glcm_raw / LR,no weights (hand-crafted features)
+mobilenet_v3_large,Kylberg,,cv,,,0.865,0.810-0.918,0.8422,,,,,best_per_method,Fine-tuned,rgb / FT,checkpoints/baseline_finetune/mobilenet_v3_large__Kylberg__*.pt (trained)
+"bright (mean,std)",Kylberg,,cv,,,0.3705,0.324-0.423,0.3653,,,,,best_per_method,LBP+GLCM,"bright (mean,std) / RF",no weights (hand-crafted features)
+dinov2_b14,KTH-TIPS2-b,,cv,,,0.9623,0.932-0.985,0.9618,,,,,best_per_method,Frozen probe,rgb / multi / LR,"checkpoints/pretrained/dinov2_vit_base_patch14.safetensors (pretrained, NOT trained; LR head not stored)"
+dinov2_s14,KTH-TIPS2-b,,cv,,,0.919,0.865-0.965,0.9173,,,,,best_per_method,Frozen probe,rgb / multi / LR,"checkpoints/pretrained/dinov2_vit_small_patch14.safetensors (pretrained, NOT trained; LR head not stored)"
+efficientnet_b0,KTH-TIPS2-b,,cv,,,0.8876,0.825-0.941,0.8873,,,,,best_per_method,Frozen probe,rgb / multi / LR,"checkpoints/pretrained/efficientnet_b0_rwightman-7f5810bc.pth (pretrained, NOT trained; LR head not stored)"
+resnet50,KTH-TIPS2-b,,cv,,,0.8742,0.801-0.933,0.8695,,,,,best_per_method,Frozen probe,rgb / multi / LR,"checkpoints/pretrained/resnet50-11ad3fa6.pth (pretrained, NOT trained; LR head not stored)"
+resnet18,KTH-TIPS2-b,,cv,,,0.8638,0.782-0.929,0.8569,,,,,best_per_method,Frozen probe,rgb / multi / LR,"checkpoints/pretrained/resnet18-f37072fd.pth (pretrained, NOT trained; LR head not stored)"
+mobilenet_v3_large,KTH-TIPS2-b,,cv,,,0.8537,0.783-0.914,0.8504,,,,,best_per_method,Frozen probe,rgb / multi / LR,"checkpoints/pretrained/mobilenet_v3_large-8738ca79.pth (pretrained, NOT trained; LR head not stored)"
+mobilenet_v3_large,KTH-TIPS2-b,,cv,,,0.8194,0.735-0.898,0.8114,,,,,best_per_method,Fine-tuned,rgb / FT,checkpoints/baseline_finetune/mobilenet_v3_large__KTH-TIPS2-b__*.pt (trained)
+efficientnet_b0,KTH-TIPS2-b,,cv,,,0.8117,0.721-0.891,0.8095,,,,,best_per_method,Fine-tuned,rgb / FT,checkpoints/baseline_finetune/efficientnet_b0__KTH-TIPS2-b__*.pt (trained)
+resnet18,KTH-TIPS2-b,,cv,,,0.7976,0.708-0.879,0.7794,,,,,best_per_method,Fine-tuned,rgb / FT,checkpoints/baseline_finetune/resnet18__KTH-TIPS2-b__*.pt (trained)
+lbp+glcm_norm,KTH-TIPS2-b,,cv,,,0.6968,0.626-0.768,0.6888,,,,,best_per_method,LBP+GLCM,lbp+glcm_norm / LR,no weights (hand-crafted features)
+lbp+glcm_raw,KTH-TIPS2-b,,cv,,,0.6869,0.599-0.772,0.672,,,,,best_per_method,LBP+GLCM,lbp+glcm_raw / LR,no weights (hand-crafted features)
+lbp,KTH-TIPS2-b,,cv,,,0.6526,0.571-0.731,0.6422,,,,,best_per_method,LBP+GLCM,lbp / LR,no weights (hand-crafted features)
+glcm_raw,KTH-TIPS2-b,,cv,,,0.5865,0.497-0.669,0.5714,,,,,best_per_method,LBP+GLCM,glcm_raw / RF,no weights (hand-crafted features)
+glcm_norm,KTH-TIPS2-b,,cv,,,0.4958,0.422-0.569,0.4952,,,,,best_per_method,LBP+GLCM,glcm_norm / LR,no weights (hand-crafted features)
+"bright (mean,std)",KTH-TIPS2-b,,cv,,,0.2814,0.198-0.376,0.2655,,,,,best_per_method,LBP+GLCM,"bright (mean,std) / LR",no weights (hand-crafted features)
+dinov2_b14,DTD,,fixed,,,0.8261,0.810-0.844,0.8255,,,,,best_per_method,Frozen probe,rgb / multi / LR,"checkpoints/pretrained/dinov2_vit_base_patch14.safetensors (pretrained, NOT trained; LR head not stored)"
+dinov2_s14,DTD,,fixed,,,0.7848,0.767-0.804,0.7835,,,,,best_per_method,Frozen probe,rgb / multi / LR,"checkpoints/pretrained/dinov2_vit_small_patch14.safetensors (pretrained, NOT trained; LR head not stored)"
+resnet50,DTD,,fixed,,,0.7239,0.704-0.744,0.7191,,,,,best_per_method,Frozen probe,rgb / multi / LR,"checkpoints/pretrained/resnet50-11ad3fa6.pth (pretrained, NOT trained; LR head not stored)"
+efficientnet_b0,DTD,,fixed,,,0.6853,0.664-0.707,0.6822,,,,,best_per_method,Frozen probe,rgb / multi / LR,"checkpoints/pretrained/efficientnet_b0_rwightman-7f5810bc.pth (pretrained, NOT trained; LR head not stored)"
+mobilenet_v3_large,DTD,,fixed,,,0.6826,0.661-0.705,0.6804,,,,,best_per_method,Frozen probe,rgb / multi / LR,"checkpoints/pretrained/mobilenet_v3_large-8738ca79.pth (pretrained, NOT trained; LR head not stored)"
+resnet18,DTD,,fixed,,,0.6641,0.642-0.685,0.662,,,,,best_per_method,Frozen probe,rgb / multi / LR,"checkpoints/pretrained/resnet18-f37072fd.pth (pretrained, NOT trained; LR head not stored)"
+mobilenet_v3_large,DTD,,fixed,,,0.6402,0.619-0.662,0.6403,,,,,best_per_method,Fine-tuned,rgb / FT,checkpoints/baseline_finetune/mobilenet_v3_large__DTD__*.pt (trained)
+resnet18,DTD,,fixed,,,0.637,0.614-0.658,0.6316,,,,,best_per_method,Fine-tuned,rgb / FT,checkpoints/baseline_finetune/resnet18__DTD__*.pt (trained)
+efficientnet_b0,DTD,,fixed,,,0.6239,0.601-0.646,0.6209,,,,,best_per_method,Fine-tuned,rgb / FT,checkpoints/baseline_finetune/efficientnet_b0__DTD__*.pt (trained)
+lbp+glcm_raw,DTD,,fixed,,,0.3092,0.288-0.331,0.2998,,,,,best_per_method,LBP+GLCM,lbp+glcm_raw / LR,no weights (hand-crafted features)
+lbp+glcm_norm,DTD,,fixed,,,0.3065,0.285-0.328,0.2969,,,,,best_per_method,LBP+GLCM,lbp+glcm_norm / LR,no weights (hand-crafted features)
+lbp,DTD,,fixed,,,0.2815,0.260-0.302,0.2666,,,,,best_per_method,LBP+GLCM,lbp / RF,no weights (hand-crafted features)
+glcm_norm,DTD,,fixed,,,0.1582,0.141-0.175,0.1356,,,,,best_per_method,LBP+GLCM,glcm_norm / LR,no weights (hand-crafted features)
+glcm_raw,DTD,,fixed,,,0.1315,0.116-0.147,0.1106,,,,,best_per_method,LBP+GLCM,glcm_raw / LR,no weights (hand-crafted features)
+"bright (mean,std)",DTD,,fixed,,,0.0663,0.055-0.078,0.0338,,,,,best_per_method,LBP+GLCM,"bright (mean,std) / LR",no weights (hand-crafted features)
+dinov2_b14,Leather,,cv,,,0.9794,0.975-0.984,0.9795,,,,,best_per_method,Frozen probe,rgb / multi / LR,"checkpoints/pretrained/dinov2_vit_base_patch14.safetensors (pretrained, NOT trained; LR head not stored)"
+dinov2_s14,Leather,,cv,,,0.9719,0.966-0.978,0.9719,,,,,best_per_method,Frozen probe,rgb / multi / LR,"checkpoints/pretrained/dinov2_vit_small_patch14.safetensors (pretrained, NOT trained; LR head not stored)"
+efficientnet_b0,Leather,,cv,,,0.9664,0.960-0.973,0.9665,,,,,best_per_method,Frozen probe,rgb / multi / LR,"checkpoints/pretrained/efficientnet_b0_rwightman-7f5810bc.pth (pretrained, NOT trained; LR head not stored)"
+resnet18,Leather,,cv,,,0.9633,0.956-0.970,0.9634,,,,,best_per_method,Frozen probe,rgb / multi / LR,"checkpoints/pretrained/resnet18-f37072fd.pth (pretrained, NOT trained; LR head not stored)"
+resnet50,Leather,,cv,,,0.9622,0.956-0.968,0.9624,,,,,best_per_method,Frozen probe,rgb / multi / LR,"checkpoints/pretrained/resnet50-11ad3fa6.pth (pretrained, NOT trained; LR head not stored)"
+mobilenet_v3_large,Leather,,cv,,,0.9619,0.955-0.969,0.962,,,,,best_per_method,Frozen probe,rgb / multi / LR,"checkpoints/pretrained/mobilenet_v3_large-8738ca79.pth (pretrained, NOT trained; LR head not stored)"
+resnet18,Leather,,cv,,,0.9431,0.930-0.954,0.9436,,,,,best_per_method,Fine-tuned,rgb / FT,checkpoints/baseline_finetune/resnet18__Leather__*.pt (trained)
+efficientnet_b0,Leather,,cv,,,0.9117,0.901-0.923,0.9122,,,,,best_per_method,Fine-tuned,rgb / FT,checkpoints/baseline_finetune/efficientnet_b0__Leather__*.pt (trained)
+mobilenet_v3_large,Leather,,cv,,,0.8578,0.842-0.872,0.8575,,,,,best_per_method,Fine-tuned,rgb / FT,checkpoints/baseline_finetune/mobilenet_v3_large__Leather__*.pt (trained)
+lbp+glcm_raw,Leather,,cv,,,0.8344,0.818-0.850,0.8354,,,,,best_per_method,LBP+GLCM,lbp+glcm_raw / RF,no weights (hand-crafted features)
+lbp+glcm_norm,Leather,,cv,,,0.7986,0.780-0.816,0.7994,,,,,best_per_method,LBP+GLCM,lbp+glcm_norm / RF,no weights (hand-crafted features)
+lbp,Leather,,cv,,,0.7375,0.717-0.757,0.737,,,,,best_per_method,LBP+GLCM,lbp / RF,no weights (hand-crafted features)
+"bright (mean,std)",Leather,,cv,,,0.7333,0.713-0.754,0.7318,,,,,best_per_method,LBP+GLCM,"bright (mean,std) / RF",no weights (hand-crafted features)
+glcm_raw,Leather,,cv,,,0.6953,0.675-0.714,0.6958,,,,,best_per_method,LBP+GLCM,glcm_raw / RF,no weights (hand-crafted features)
+glcm_norm,Leather,,cv,,,0.6564,0.636-0.677,0.6564,,,,,best_per_method,LBP+GLCM,glcm_norm / RF,no weights (hand-crafted features)

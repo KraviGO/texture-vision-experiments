@@ -1,0 +1,7 @@
+backbone,params_M,extraction_img_per_s,finetune_s_per_run
+resnet18,11.7,,31.0
+resnet50,25.6,,
+mobilenet_v3_large,5.5,,29.0
+efficientnet_b0,5.3,,49.0
+dinov2_s14,21.6,,
+dinov2_b14,85.7,39.9,

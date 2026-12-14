@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="ru" data-root="../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>fbench.py · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../ui/site.css">
+  <script defer src="../../../ui/search-index.js"></script>
+  <script defer src="../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../../reports/README.html">Результаты экспериментов</a>
+        <a href="../../docs/reference/README.html">Справочники</a>
+        <a href="../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../../reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../sections/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../README.html">Общий код</a><span aria-hidden="true">/</span><a href="index.html">Обучение и извлечение признаков</a></nav><h1 class="page-title">fbench.py</h1><p class="material-path"><code>shared/lt/fbench.py</code><a download href="../../../downloads/shared/lt/fbench.py">Скачать файл</a></p><article class="prose"><pre><code>&quot;&quot;&quot;Frozen-feature bench (docs/reference/research-log.md section 14): cheap studies of backbone / resolution / layers / encoding / classifier without training a backbone.
+
+  python -m shared.lt.fbench extract --bb dinov3_s16 --ds DTD --res 224 --views c,f
+  python -m shared.lt.fbench flops --bb dinov3_s16 --res 224
+
+Features: artifacts/features/frozen_backbones/&lt;bb&gt;/&lt;ds&gt;_&lt;res&gt;_&lt;view&gt;.npz, one float16 row per image (aligned with the dataset items, or with the subset for MINC / GTOS), keys
+  L&lt;k&gt;_mean, L&lt;k&gt;_std, L&lt;k&gt;_cls (per selected block / stage k), pooled (the model&#x27;s own pooled embedding, forward_head(pre_logits=True)).
+Views: c = whole square image resized to `res`; cc = training centre crop (resize to 256/224*res, crop res); f = horizontal flip of c; q = mean over the 4 quadrant crops, each resized to `res` (2x zoom).
+Classifiers work on VAL parts only (test is never read): LDA with Ledoit-Wolf shrinkage, multinomial logistic regression with the L2 strength chosen by
+3-fold CV inside train, cosine kNN. Everything runs on the GPU.
+&quot;&quot;&quot;
+import argparse, json, math, sys, time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import timm
+import torch
+import torch.nn.functional as F
+
+from . import data as D
+from .checkpoints import PRETRAINED, checkpoint_files
+
+ROOT = Path(__file__).resolve().parents[2]
+FEATS, SUB = ROOT / &quot;artifacts&quot; / &quot;features&quot; / &quot;frozen_backbones&quot;, ROOT / &quot;splits&quot; / &quot;validation_subsets&quot;
+DEV = &quot;cuda&quot;
+
+# short name -&gt; timm id (all &lt;= 30 M parameters unless marked REF = reference / teacher only)
+ZOO = {
+    &quot;dinov2_s14&quot;: &quot;vit_small_patch14_dinov2.lvd142m&quot;, &quot;dinov2r_s14&quot;: &quot;vit_small_patch14_reg4_dinov2.lvd142m&quot;,
+    &quot;dinov3_s16&quot;: &quot;vit_small_patch16_dinov3.lvd1689m&quot;, &quot;dinov3_sp16&quot;: &quot;vit_small_plus_patch16_dinov3.lvd1689m&quot;,
+    &quot;dinov3_cnxt&quot;: &quot;convnext_tiny.dinov3_lvd1689m&quot;,
+    &quot;eupe_s16&quot;: &quot;vit_small_patch16_dinov3_qkvb.eupe_lvd1689m&quot;, &quot;eupe_t16&quot;: &quot;vit_tiny_patch16_dinov3_qkvb.eupe_lvd1689m&quot;,
+    &quot;eupe_cnxt&quot;: &quot;convnext_tiny.eupe_lvd1689m&quot;,
+    &quot;pe_s16&quot;: &quot;vit_pe_core_small_patch16_384.fb&quot;, &quot;pe_t16&quot;: &quot;vit_pe_core_tiny_patch16_384.fb&quot;,
+    &quot;mclip_s0&quot;: &quot;fastvit_mci0.apple_mclip2_dfndr2b&quot;, &quot;mclip_s1&quot;: &quot;fastvit_mci1.apple_mclip&quot;,
+    &quot;eva02_s14&quot;: &quot;eva02_small_patch14_224.mim_in22k&quot;, &quot;cnxv2_n&quot;: &quot;convnextv2_nano.fcmae_ft_in22k_in1k&quot;, &quot;cnxv2_t&quot;: &quot;convnextv2_tiny.fcmae_ft_in22k_in1k&quot;,
+    &quot;tinyvit_21m&quot;: &quot;tiny_vit_21m_224.dist_in22k&quot;, &quot;effb0&quot;: &quot;efficientnet_b0.ra_in1k&quot;, &quot;cnx_t&quot;: &quot;convnext_tiny.in12k_ft_in1k&quot;,
+    &quot;deit3_s&quot;: &quot;deit3_small_patch16_224.fb_in22k_ft_in1k&quot;,
+    # REF (not light; ceiling / teacher candidates)
+    &quot;REF_dinov2_b14&quot;: &quot;vit_base_patch14_dinov2.lvd142m&quot;, &quot;REF_dinov2_l14&quot;: &quot;vit_large_patch14_dinov2.lvd142m&quot;,
+    &quot;REF_dinov3_b16&quot;: &quot;vit_base_patch16_dinov3.lvd1689m&quot;, &quot;REF_dinov3_l16&quot;: &quot;vit_large_patch16_dinov3.lvd1689m&quot;,
+}
+LOCAL = {&quot;vit_small_patch14_dinov2.lvd142m&quot;: &quot;dinov2_vit_small_patch14.safetensors&quot;, &quot;vit_base_patch14_dinov2.lvd142m&quot;: &quot;dinov2_vit_base_patch14.safetensors&quot;}
+DS_ALL = [&quot;DTD&quot;, &quot;FMD&quot;, &quot;KTH-TIPS2-b&quot;, &quot;Leather&quot;, &quot;MINC-2500&quot;, &quot;GTOS-Mobile&quot;]
+PROTOS = {&quot;DTD&quot;: [f&quot;split{i}&quot; for i in range(1, 11)], &quot;FMD&quot;: [f&quot;r{i}&quot; for i in range(10)], &quot;KTH-TIPS2-b&quot;: [f&quot;f{i}&quot; for i in range(4)],
+          &quot;Leather&quot;: [f&quot;f{i}&quot; for i in range(5)], &quot;MINC-2500&quot;: [&quot;split1&quot;], &quot;GTOS-Mobile&quot;: [&quot;official&quot;]}
+VARIANT = {&quot;Leather&quot;: &quot;gray_norm&quot;}
+SUBSETS = {&quot;MINC-2500&quot;: (&quot;split1&quot;, 100), &quot;GTOS-Mobile&quot;: (&quot;official&quot;, 100)}   # train subsample per class; val: MINC full, GTOS 100 per class
+
+
+# ----------------------------------------------------------------------------- images
+def subset(ds):
+    &quot;&quot;&quot;Subset index list (into items) for the big datasets + protocol remapped to subset positions.&quot;&quot;&quot;
+    f = SUB / f&quot;{ds}.json&quot;
+    if not f.exists():
+        it, pr = D.load(ds); p, k = SUBSETS[ds]; rng = np.random.default_rng(0)
+        def per_class(idx, k):
+            idx = np.asarray(idx); lab = it.label.values[idx]
+            return np.concatenate([rng.permutation(idx[lab == c])[:k] for c in np.unique(lab)])
+        tr = per_class(pr[p][&quot;train&quot;], k); va = np.asarray(pr[p][&quot;val&quot;]) if ds == &quot;MINC-2500&quot; else per_class(pr[p][&quot;val&quot;], k)
+        SUB.mkdir(parents=True, exist_ok=True); json.dump(dict(train=sorted(map(int, tr)), val=sorted(map(int, va))), open(f, &quot;w&quot;))
+    s = json.load(open(f)); return np.array(sorted(s[&quot;train&quot;] + s[&quot;val&quot;])), s
+
+
+def source(ds):
+    &quot;&quot;&quot;(uint8 memmap-like N x S x S x 3, item indices of its rows, labels of its rows). &#x27;MINC-2500@full&#x27; / &#x27;GTOS-Mobile@full&#x27;: all items (final test, sections/05_final/scripts/final.py).&quot;&quot;&quot;
+    if ds.endswith(&quot;@full&quot;):
+        base = ds.split(&quot;@&quot;)[0]; it, _ = D.load(base)
+        mm = D.images(base, size=448) if base == &quot;MINC-2500&quot; else D.images(base)
+        return mm, np.arange(len(it)), it.label.values
+    it, _ = D.load(ds)
+    if ds in SUBSETS:
+        idx, _ = subset(ds)
+        if ds == &quot;GTOS-Mobile&quot;:   # native short side is 256 -&gt; the 256 px cache is lossless in resolution
+            return _Rows(D.images(ds), idx), idx, it.label.values[idx]
+        f = D.image_cache_dir(448) / f&quot;{ds}_sub_448.npy&quot;
+        if not f.exists():
+            from concurrent.futures import ProcessPoolExecutor
+            f.parent.mkdir(parents=True, exist_ok=True)
+            arr = np.lib.format.open_memmap(str(f) + &quot;.tmp.npy&quot;, mode=&quot;w+&quot;, dtype=np.uint8, shape=(len(idx), 448, 448, 3))
+            with ProcessPoolExecutor(10) as ex:
+                for i, a in enumerate(ex.map(D._load_file, [(s, 448) for s in it.src.values[idx]], chunksize=32)): arr[i] = a
+            arr.flush(); del arr; Path(str(f) + &quot;.tmp.npy&quot;).rename(f)
+        return np.load(f, mmap_mode=&quot;r&quot;), idx, it.label.values[idx]
+    return D.images(ds, size=448), np.arange(len(it)), it.label.values
+
+
+class _Rows:
+    def __init__(self, mm, idx): self.mm, self.idx = mm, idx
+    def __len__(self): return len(self.idx)
+    def __getitem__(self, sl): return self.mm[self.idx[sl]]
+
+
+def protocols(ds):
+    &quot;&quot;&quot;{protocol: (train positions, val positions)} in the row order of `source(ds)`.&quot;&quot;&quot;
+    _, pr = D.load(ds)
+    if ds in SUBSETS:
+        idx, s = subset(ds); pos = {int(v): i for i, v in enumerate(idx)}
+        return {SUBSETS[ds][0]: (np.array([pos[i] for i in s[&quot;train&quot;]]), np.array([pos[i] for i in s[&quot;val&quot;]]))}
+    return {p: (np.asarray(pr[p][&quot;train&quot;]), np.asarray(pr[p][&quot;val&quot;])) for p in PROTOS[ds]}
+
+
+# ----------------------------------------------------------------------------- models
+def load_model(bb):
+    &quot;&quot;&quot;Load a ZOO backbone or a saved checkpoint named D_&lt;run&gt;_s&lt;step&gt;.&quot;&quot;&quot;
+    ck = None
+    if bb.startswith(&quot;D_&quot;):
+        metadata, ck = checkpoint_files(bb[2:])
+        bb = json.loads(metadata.read_text())[&quot;base_bb&quot;]
+    tid = ZOO[bb]; kw = dict(pretrained=True, num_classes=0)
+    if tid in LOCAL: kw[&quot;pretrained_cfg_overlay&quot;] = dict(file=str(PRETRAINED / LOCAL[tid]))
+    try: m = timm.create_model(tid, dynamic_img_size=True, **kw)
+    except TypeError: m = timm.create_model(tid, **kw)
+    if ck is not None:
+        sd = torch.load(ck, map_location=&quot;cpu&quot;)
+        try: print(&quot;distilled:&quot;, m.load_state_dict(sd, strict=True))
+        except RuntimeError:   # tuned CNN from shared/lt/train.py is a timm features_only net: &#x27;stages_0.x&#x27; -&gt; &#x27;stages.0.x&#x27;
+            import re
+            sd = {re.sub(r&quot;^(stem|stages)_(\d+)&quot;, r&quot;\1.\2&quot;, k): v for k, v in sd.items()}
+            print(&quot;tuned (remapped):&quot;, m.load_state_dict(sd, strict=False))
+    m.eval().to(DEV)
+    cfg = m.pretrained_cfg; mean = torch.tensor(cfg.get(&quot;mean&quot;, (0.485, 0.456, 0.406)), device=DEV).view(1, 3, 1, 1)
+    std = torch.tensor(cfg.get(&quot;std&quot;, (0.229, 0.224, 0.225)), device=DEV).view(1, 3, 1, 1)
+    n = len(m.blocks) if hasattr(m, &quot;patch_embed&quot;) and hasattr(m, &quot;blocks&quot;) else None   # EfficientNet also has .blocks (stages)
+    if n:   # ViT-like: 5 blocks spread over the depth
+        idx = sorted({max(0, round(n * f) - 1) for f in (0.33, 0.5, 0.67, 0.83, 1.0)})
+    else:   # CNN: the last 4 stages that forward_intermediates accepts (feature_info may list one more entry than it allows)
+        L = len(m.feature_info)
+        for L_ in (L, L - 1):
+            try:
+                with torch.no_grad(): m.forward_intermediates(torch.zeros(1, 3, 64, 64, device=DEV), indices=list(range(L_)), intermediates_only=True)
+                L = L_; break
+            except AssertionError: continue
+        idx = list(range(max(0, L - 4), L))
+    return m, mean, std, idx
+
+
+@torch.no_grad()
+def forward(m, x, idx):
+    &quot;&quot;&quot;-&gt; (pooled B x D, [(maps B x C x H x W, cls B x C or None)]).&quot;&quot;&quot;
+    try:
+        final, inter = m.forward_intermediates(x, indices=idx, return_prefix_tokens=True, norm=True, output_fmt=&quot;NCHW&quot;)
+        layers = [(o[0], o[1][:, 0] if o[1] is not None and o[1].shape[1] else None) if isinstance(o, tuple) else (o, None) for o in inter]
+    except TypeError:
+        final, inter = m.forward_intermediates(x, indices=idx)
+        layers = [(o, None) for o in inter]
+    return m.forward_head(final, pre_logits=True), layers
+
+
+def prep(xb, res, variant, mean, std, view, corrupt=None):
+    x = torch.from_numpy(np.array(xb)).to(DEV).permute(0, 3, 1, 2).float() / 255
+    if view == &quot;f&quot;: x = x.flip(3)
+    quads = [x[..., i:i + x.shape[2] // 2, j:j + x.shape[3] // 2] for i in (0, x.shape[2] // 2) for j in (0, x.shape[3] // 2)]
+    xs = quads if view == &quot;q&quot; else [quads[int(view[1])]] if view in (&quot;q0&quot;, &quot;q1&quot;, &quot;q2&quot;, &quot;q3&quot;) else [x]   # q0..q3: one quadrant (crop-level training)
+    H, W = x.shape[2], x.shape[3]
+    if view == &quot;z&quot;: xs = [x[..., H // 4:H // 4 + H // 2, W // 4:W // 4 + W // 2]]                         # S14: central crop at 2x zoom (one extra view)
+    if view == &quot;o&quot;: xs = [x[..., i * H // 3:(i + 1) * H // 3, j * W // 3:(j + 1) * W // 3] for i in range(3) for j in range(3)]   # S14: 3x3 grid, 3x zoom
+    out = []
+    if view == &quot;cc&quot;:   # training crop protocol: resize to 256/224 * res, centre crop res (87.5 % of the field of view)
+        r2 = round(res * 256 / 224); o = (r2 - res) // 2
+        xs = [F.interpolate(x, size=(r2, r2), mode=&quot;bilinear&quot;, antialias=True, align_corners=False)[..., o:o + res, o:o + res]]
+    for z in xs:
+        if z.shape[-1] != res: z = F.interpolate(z, size=(res, res), mode=&quot;bilinear&quot;, antialias=True, align_corners=False)
+        if corrupt:   # R4 perturbation in [0,1] image space, before normalisation
+            from . import robust as RB
+            z = RB.corrupt(z.clamp(0, 1), corrupt)
+        if variant == &quot;gray_norm&quot;:
+            lum = 0.299 * z[:, 0:1] + 0.587 * z[:, 1:2] + 0.114 * z[:, 2:3]
+            z = ((lum - lum.mean((2, 3), keepdim=True)) / (lum.std((2, 3), keepdim=True) + 1e-6)).repeat(1, 3, 1, 1)
+        else: z = (z - mean) / std
+        out.append(z)
+    return out
+
+
+_ENC = {}
+
+
+def encode(mp, k, q=4, m=4, d_cov=32, lam=1e-3, rae=True):
+    &quot;&quot;&quot;Training-free orderless encodings of a token map (B x C x H x W), parameters fixed by seed (data independent):
+    rae: RADAM / VORTEX-style randomized autoencoder - tokens z-scored per image, m random encoders (C -&gt; q, sigmoid), per-image ridge decoder
+         beta = (H&#x27;H + lam I)^-1 H&#x27;T (q+1 x C), summed over encoders, flattened;
+    cov: covariance of tokens after a fixed random orthogonal projection C -&gt; d_cov, matrix square root, upper triangle.&quot;&quot;&quot;
+    B, C = mp.shape[:2]; T = mp.flatten(2).transpose(1, 2).float()                      # B x N x C
+    T = (T - T.mean(1, keepdim=True)) / (T.std(1, keepdim=True) + 1e-5)
+    key = (C, k)
+    if key not in _ENC:
+        g = torch.Generator().manual_seed(1000 + C)
+        _ENC[key] = (torch.randn(m, C, q, generator=g).to(mp.device) / math.sqrt(C), torch.linalg.qr(torch.randn(C, d_cov, generator=g))[0].to(mp.device))
+    Wr, P = _ENC[key]; out = 0
+    for j in range(m if rae else 0):
+        H = torch.sigmoid(T @ Wr[j]); H = torch.cat([H, torch.ones_like(H[..., :1])], -1)   # B x N x (q+1)
+        A = H.transpose(1, 2) @ H + lam * T.shape[1] * torch.eye(q + 1, device=mp.device)
+        out = out + torch.linalg.solve(A, H.transpose(1, 2) @ T)                        # B x (q+1) x C
+    Z = T @ P; S = Z.transpose(1, 2) @ Z / Z.shape[1]
+    e, V = torch.linalg.eigh(S + 1e-5 * torch.eye(d_cov, device=mp.device)); S = V @ torch.diag_embed(e.clamp(min=0).sqrt()) @ V.transpose(1, 2)
+    iu = torch.triu_indices(d_cov, d_cov)
+    return ({f&quot;L{k}_rae&quot;: out.flatten(1) / m} if rae else {}) | {f&quot;L{k}_cov&quot;: S[:, iu[0], iu[1]]}
+
+
+def extract(bb, ds, res, views=(&quot;c&quot;,), bs=32, corrupt=None, enc=False):
+    m, mean, std, idx = load_model(bb); src, items, y = source(ds); variant = VARIANT.get(ds, &quot;rgb&quot;)
+    ps = getattr(getattr(m, &quot;patch_embed&quot;, None), &quot;patch_size&quot;, None); ps = ps[0] if isinstance(ps, (tuple, list)) else ps
+    res_in = res if not ps or res % ps == 0 else int(round(res / ps)) * ps   # patch-14 models: 320 -&gt; 322 (file keeps the nominal res)
+    for view in views:
+        tag = f&quot;{ds}_{res}_{view}&quot; + (f&quot;_{corrupt}&quot; if corrupt else &quot;&quot;) + (&quot;_enc&quot; if enc is True else &quot;&quot;)
+        f = FEATS / bb / f&quot;{tag}.npz&quot;; f_enc = FEATS / bb / f&quot;{tag}_enc.npz&quot;   # enc=&#x27;both&#x27;: statistics and encodings in one pass -&gt; two files
+        if f.exists() and (enc != &quot;both&quot; or f_enc.exists()): print(&quot;exists&quot;, f); continue
+        rows = None; t0 = time.time()
+        sel = np.arange(len(src)) if not corrupt else protocols_val_rows(ds)
+        for s in range(0, len(sel), bs):
+            xb = src[s:s + bs] if not corrupt else np.stack([src[i] for i in sel[s:s + bs]])
+            acc = None
+            for x in prep(xb, res_in, variant, mean, std, view, corrupt):
+                with torch.autocast(&quot;cuda&quot;, dtype=torch.bfloat16):
+                    pooled, layers = forward(m, x.contiguous(), idx)
+                d = {&quot;pooled&quot;: pooled.float()} if enc is not True else {}
+                for k, (mp, cls) in zip(idx, layers):
+                    if enc: d.update(encode(mp, k, rae=enc is True))   # &#x27;both&#x27; (final runs): covariance only, no RAE (disk)
+                    if enc is True: continue
+                    mp = mp.float(); d[f&quot;L{k}_mean&quot;] = mp.mean((2, 3)); d[f&quot;L{k}_std&quot;] = mp.std((2, 3))
+                    if cls is not None: d[f&quot;L{k}_cls&quot;] = cls.float()
+                acc = d if acc is None else {k: acc[k] + d[k] for k in acc}
+            n_views = {&quot;q&quot;: 4, &quot;o&quot;: 9}.get(view, 1)
+            acc = {k: (v / n_views).cpu().numpy().astype(np.float16) for k, v in acc.items()}
+            rows = {k: [v] for k, v in acc.items()} if rows is None else {k: rows[k] + [acc[k]] for k in rows}
+        f.parent.mkdir(parents=True, exist_ok=True)
+        if enc == &quot;both&quot;:
+            is_enc = lambda k: k.endswith((&quot;_rae&quot;, &quot;_cov&quot;))
+            np.savez(f_enc, **{k: np.concatenate(v) for k, v in rows.items() if is_enc(k)}, sel=sel)
+            rows = {k: v for k, v in rows.items() if not is_enc(k)}
+        np.savez(f, **{k: np.concatenate(v) for k, v in rows.items()}, sel=sel)
+        print(f&quot;{bb} {tag}: {len(sel)} imgs {time.time() - t0:.0f}s&quot;, flush=True)
+    del m; torch.cuda.empty_cache()
+
+
+def protocols_val_rows(ds):
+    &quot;&quot;&quot;Union of val positions over the bench protocols (corruption features are only needed for val).&quot;&quot;&quot;
+    return np.unique(np.concatenate([v for _, v in protocols(ds).values()]))
+
+
+def flops(bb, res):
+    m, mean, std, idx = load_model(bb)
+    from torch.utils.flop_counter import FlopCounterMode
+    x = torch.randn(1, 3, res, res, device=DEV)
+    with FlopCounterMode(display=False) as fc, torch.no_grad(): m(x)
+    xb = torch.randn(64, 3, res, res, device=DEV)
+    with torch.no_grad(), torch.autocast(&quot;cuda&quot;, dtype=torch.bfloat16):
+        for _ in range(3): m(xb)
+        torch.cuda.synchronize(); t = time.time()
+        for _ in range(10): m(xb)
+        torch.cuda.synchronize()
+    return dict(bb=bb, res=res, params_m=sum(p.numel() for p in m.parameters()) / 1e6, gflops=fc.get_total_flops() / 2e9, img_s=640 / (time.time() - t))
+
+
+# ----------------------------------------------------------------------------- features -&gt; matrices
+def load_feats(bb, ds, res, views=(&quot;c&quot;,), keys=None, corrupt=None):
+    &quot;&quot;&quot;Mean over views of the selected keys, concatenated -&gt; float32 N x D (rows = `sel` of the file). A view &#x27;c_enc&#x27; reads the encodings file.&quot;&quot;&quot;
+    zs = []
+    for v in views:
+        z = dict(np.load(FEATS / bb / (f&quot;{ds}_{res}_{v}&quot; + (f&quot;_{corrupt}&quot; if corrupt else &quot;&quot;) + &quot;.npz&quot;)))
+        fe = FEATS / bb / (f&quot;{ds}_{res}_{v}&quot; + (f&quot;_{corrupt}&quot; if corrupt else &quot;&quot;) + &quot;_enc.npz&quot;)
+        if fe.exists():   # merge training-free encodings (rae / cov) when present
+            z.update({k: w for k, w in np.load(fe).items() if k != &quot;sel&quot;})
+        zs.append(z)
+    ks = keys(list(zs[0].keys())) if callable(keys) else (keys or [&quot;pooled&quot;])
+    if not ks: return None, zs[0][&quot;sel&quot;], []
+    X = np.concatenate([np.mean([z[k].astype(np.float32) for z in zs], 0) for k in ks], 1)
+    return X, zs[0][&quot;sel&quot;], ks
+
+
+def keysel(spec):
+    &quot;&quot;&quot;spec: &#x27;pooled&#x27; | &#x27;cls&#x27; | &#x27;mean&#x27; | &#x27;cls+mean&#x27; | &#x27;last4:cls+mean&#x27; | &#x27;all:mean+std&#x27; | &#x27;at3:mean&#x27; (3rd selected layer from the end) ... -&gt; callable(keys) -&gt; list.&quot;&quot;&quot;
+    def f(keys):
+        if spec == &quot;pooled&quot;: return [&quot;pooled&quot;]
+        layers = sorted({int(k.split(&quot;_&quot;)[0][1:]) for k in keys if k.startswith(&quot;L&quot;)})
+        what, *rest = spec.split(&quot;:&quot;)[::-1]
+        which = rest[0] if rest else &quot;last1&quot;
+        ls = layers[-int(which[4:]):] if which.startswith(&quot;last&quot;) else ([layers[-int(which[2:])]] if int(which[2:]) &lt;= len(layers) else []) if which.startswith(&quot;at&quot;) else layers
+        out = [f&quot;L{l}_{w}&quot; for l in ls for w in what.split(&quot;+&quot;) if f&quot;L{l}_{w}&quot; in keys]
+        return out
+    return f
+
+
+# ----------------------------------------------------------------------------- classifiers (GPU)
+def _std(Xtr, Xte):
+    mu, sd = Xtr.mean(0, keepdim=True), Xtr.std(0, keepdim=True) + 1e-6
+    return (Xtr - mu) / sd, (Xte - mu) / sd
+
+
+def lda(Xtr, ytr, Xte, K):
+    Xtr, Xte = _std(Xtr, Xte); n, d = Xtr.shape
+    M = torch.stack([Xtr[ytr == c].mean(0) for c in range(K)])
+    Xc = Xtr - M[ytr]; S = Xc.T @ Xc / n
+    mu = torch.trace(S) / d; delta = ((S - mu * torch.eye(d, device=S.device)) ** 2).sum() / d
+    beta = ((Xc ** 2).sum(1) ** 2).sum() / n ** 2 - (S ** 2).sum() / n; beta = beta / d
+    a = (torch.clamp(beta, max=delta) / delta).item()
+    Sig = (1 - a) * S + (a + 1e-4) * mu * torch.eye(d, device=S.device)   # +1e-4: constant feature dims (zero variance) would make Sig singular
+    W = torch.linalg.solve(Sig.double(), M.T.double()).float()
+    pri = torch.bincount(ytr, minlength=K).float() / n
+    b = -0.5 * (M * W.T).sum(1) + torch.log(pri + 1e-12)
+    return (Xte @ W + b).argmax(1)
+
+
+def _lr_fit(X, y, K, lam, iters=150):
+    W = torch.zeros(X.shape[1], K, device=X.device, requires_grad=True); b = torch.zeros(K, device=X.device, requires_grad=True)
+    opt = torch.optim.LBFGS([W, b], lr=1, max_iter=iters, history_size=20, line_search_fn=&quot;strong_wolfe&quot;)
+    def closure():
+        opt.zero_grad(); loss = F.cross_entropy(X @ W + b, y) + lam * (W ** 2).sum(); loss.backward(); return loss
+    opt.step(closure)
+    return W.detach(), b.detach()
+
+
+def logreg(Xtr, ytr, Xte, K, lams=(1e-4, 3e-4, 1e-3, 3e-3, 1e-2), it_cv=80, it_fin=150):
+    Xtr, Xte = _std(Xtr, Xte); Xtr, Xte = Xtr / math.sqrt(Xtr.shape[1]), Xte / math.sqrt(Xtr.shape[1])
+    g = torch.Generator().manual_seed(0); perm = torch.randperm(len(ytr), generator=g).to(Xtr.device); folds = perm.chunk(3)
+    best, bl = -1, lams[0]
+    for lam in lams:
+        acc = 0
+        for i in range(3):
+            te = folds[i]; tr = torch.cat([folds[j] for j in range(3) if j != i])
+            W, b = _lr_fit(Xtr[tr], ytr[tr], K, lam, iters=it_cv); acc += ((Xtr[te] @ W + b).argmax(1) == ytr[te]).float().mean().item()
+        if acc &gt; best: best, bl = acc, lam
+    W, b = _lr_fit(Xtr, ytr, K, bl, iters=it_fin)
+    return (Xte @ W + b).argmax(1)
+
+
+def _ridge_loo(X, y, Y, lams):
+    &quot;&quot;&quot;lambda (relative to the mean squared singular value) with the best closed-form leave-one-out accuracy; returns (lambda, U, S, Vt, UtY).&quot;&quot;&quot;
+    U, S, Vt = torch.linalg.svd(X, full_matrices=False); s2 = S ** 2; UtY = U.T @ Y; scale = s2.mean()
+    best, bl = -1, None
+    for lam in lams:
+        f = s2 / (s2 + lam * scale); Yhat = U @ (f[:, None] * UtY); h = (U ** 2 * f).sum(1)
+        loo = (Yhat - h[:, None] * Y) / (1 - h[:, None]).clamp(min=1e-6)
+        acc = (loo.argmax(1) == y).float().mean().item()
+        if acc &gt; best: best, bl = acc, lam
+    return bl, U, S, Vt, UtY
+
+
+def ridge(Xtr, ytr, Xte, K, lams=(1e-2, 3e-2, 1e-1, 3e-1, 1, 3, 10, 30, 100), n_sel=20000):
+    &quot;&quot;&quot;Ridge-regression classifier on one-hot targets; lambda (relative to the mean singular value^2) chosen by closed-form leave-one-out accuracy on
+    train. For n &gt; n_sel (full MINC / GTOS) lambda is chosen on a random train subset of n_sel and the model is solved in the primal on all of train.&quot;&quot;&quot;
+    Xtr, Xte = _std(Xtr, Xte); mu = Xtr.mean(0, keepdim=True); Xtr, Xte = Xtr - mu, Xte - mu
+    Y = F.one_hot(ytr, K).float(); Y = Y - Y.mean(0, keepdim=True)
+    if len(Xtr) &lt;= n_sel:
+        bl, U, S, Vt, UtY = _ridge_loo(Xtr, ytr, Y, lams)
+        W = Vt.T @ ((S / (S ** 2 + bl * (S ** 2).mean()))[:, None] * UtY)
+        return (Xte @ W).argmax(1)
+    sub = torch.randperm(len(Xtr), generator=torch.Generator().manual_seed(0))[:n_sel].to(Xtr.device)
+    bl = _ridge_loo(Xtr[sub], ytr[sub], Y[sub] - Y[sub].mean(0, keepdim=True), lams)[0]
+    G = Xtr.T @ Xtr; d = G.shape[0]; scale = torch.trace(G) / d
+    W = torch.linalg.solve(G + bl * scale * torch.eye(d, device=G.device), Xtr.T @ Y)
+    return (Xte @ W).argmax(1)
+
+
+def ridge_stream(X, y, tr, te, K, lams=(1e-2, 3e-2, 1e-1, 3e-1, 1, 3, 10, 30, 100), n_sel=20000, chunk=8192):
+    &quot;&quot;&quot;Same classifier as `ridge`, for large n: X stays on the CPU (float32 numpy), statistics, the Gram matrix and X&#x27;Y are accumulated on the GPU
+    chunk by chunk; lambda is chosen by LOO on a random train subset of n_sel (as in `ridge`). y: numpy labels. Returns numpy predictions for te.&quot;&quot;&quot;
+    tr, te = np.asarray(tr), np.asarray(te); d = X.shape[1]
+    def rows(idx):
+        for i in range(0, len(idx), chunk): yield torch.from_numpy(np.ascontiguousarray(X[idx[i:i + chunk]])).to(DEV)
+    s1 = torch.zeros(d, device=DEV, dtype=torch.float64); s2 = torch.zeros_like(s1)
+    for Z in rows(tr): s1 += Z.double().sum(0); s2 += (Z.double() ** 2).sum(0)
+    mu = (s1 / len(tr)).float(); sd = ((s2 / len(tr) - (s1 / len(tr)) ** 2).clamp(min=0).sqrt() + 1e-6).float()
+    yt = torch.from_numpy(np.asarray(y)).long().to(DEV); Ytr = F.one_hot(yt[torch.from_numpy(tr).to(DEV)], K).float(); ym = Ytr.mean(0, keepdim=True)
+    sub = np.sort(np.random.default_rng(0).permutation(len(tr))[:n_sel])
+    Zs = (torch.from_numpy(np.ascontiguousarray(X[tr[sub]])).to(DEV) - mu) / sd; Ys = Ytr[torch.from_numpy(sub).to(DEV)]
+    bl = _ridge_loo(Zs - Zs.mean(0, keepdim=True), yt[torch.from_numpy(tr[sub]).to(DEV)], Ys - Ys.mean(0, keepdim=True), lams)[0]; del Zs
+    G = torch.zeros(d, d, device=DEV); XY = torch.zeros(d, K, device=DEV); pos = 0
+    for Z in rows(tr):
+        Z = (Z - mu) / sd; G += Z.T @ Z; XY += Z.T @ (Ytr[pos:pos + len(Z)] - ym); pos += len(Z)
+    W = torch.linalg.solve(G + bl * torch.trace(G) / d * torch.eye(d, device=DEV), XY); del G
+    return torch.cat([(((Z - mu) / sd) @ W).argmax(1) for Z in rows(te)]).cpu().numpy()
+
+
+def knn(Xtr, ytr, Xte, K, k=10):
+    Xtr, Xte = _std(Xtr, Xte); Xtr, Xte = F.normalize(Xtr, dim=1), F.normalize(Xte, dim=1)
+    s = Xte @ Xtr.T; v, i = s.topk(k, dim=1)
+    votes = torch.zeros(len(Xte), K, device=Xte.device).scatter_add_(1, ytr[i], torch.exp(v / 0.07))
+    return votes.argmax(1)
+
+
+def logreg_wide(Xtr, ytr, Xte, K):
+    &quot;&quot;&quot;Stronger LR probe (sections/06_open_checks/scripts/fbench_lr_check.py, docs/reference/research-log.md section 16.6): lambda grid 1e-7..1e-1 in half decades, 400 / 1500 L-BFGS iterations.
+    The default grid (floor 1e-4) under-fits Leather (train accuracy 93 %).&quot;&quot;&quot;
+    return logreg(Xtr, ytr, Xte, K, lams=tuple(float(10.0 ** e) for e in np.arange(-7, -0.9, 0.5)), it_cv=400, it_fin=1500)
+
+
+CLF = {&quot;lda&quot;: lda, &quot;lr&quot;: logreg, &quot;lrw&quot;: logreg_wide, &quot;knn&quot;: knn, &quot;ridge&quot;: ridge}
+
+
+def evaluate(X, y, sel, ds, clf=&quot;lda&quot;, Xval=None, preds=False):
+    &quot;&quot;&quot;Mean val accuracy over the bench protocols of `ds`. X rows correspond to `sel` (positions in source order).
+    Xval (optional, rows = protocols_val_rows) replaces the val features (corruption studies). preds=True also returns {protocol: (val positions, predictions)}.&quot;&quot;&quot;
+    pos = {int(s): i for i, s in enumerate(sel)}; X = torch.from_numpy(np.ascontiguousarray(X)).to(DEV); yy = torch.from_numpy(np.asarray(y)).long().to(DEV)
+    if Xval is not None: vpos = {int(s): i for i, s in enumerate(protocols_val_rows(ds))}; Xv = torch.from_numpy(np.ascontiguousarray(Xval)).to(DEV)
+    K = int(yy.max().item()) + 1; accs = {}; out = {}
+    for p, (tr, va) in protocols(ds).items():
+        itr = torch.tensor([pos[i] for i in tr], device=DEV); iva = torch.tensor([pos[i] for i in va], device=DEV)
+        Xte = X[iva] if Xval is None else Xv[torch.tensor([vpos[i] for i in va], device=DEV)]
+        pred = CLF[clf](X[itr], yy[itr], Xte, K)
+        accs[p] = (pred == yy[iva]).float().mean().item(); out[p] = (np.asarray(va), pred.cpu().numpy())
+    return (accs, out) if preds else accs
+
+
+RES_CSV = ROOT / &quot;reports&quot; / &quot;validation&quot; / &quot;results.csv&quot;
+
+
+def run_eval(bbs, res_list, views_list, specs, clfs, dss, tag=None):
+    &quot;&quot;&quot;Append mean-over-protocol val accuracies to reports/validation/results.csv (one row per bb, res, views, spec, clf, ds, protocol); skips done rows.&quot;&quot;&quot;
+    RES_CSV.parent.mkdir(parents=True, exist_ok=True)
+    old = pd.read_csv(RES_CSV) if RES_CSV.exists() else pd.DataFrame(columns=[&quot;bb&quot;, &quot;res&quot;, &quot;views&quot;, &quot;spec&quot;, &quot;clf&quot;, &quot;ds&quot;])
+    done = set(map(tuple, old[[&quot;bb&quot;, &quot;res&quot;, &quot;views&quot;, &quot;spec&quot;, &quot;clf&quot;, &quot;ds&quot;]].astype(str).values))
+    rows = []
+    for bb in bbs:
+        for res in res_list:
+            for views in views_list:
+                for ds in dss:
+                    try: y = labels_for(ds)
+                    except Exception as e: print(&quot;skip&quot;, ds, e); continue
+                    for spec in specs:
+                        todo = [c for c in clfs if (bb, str(res), views, spec, c, ds) not in done]
+                        if not todo: continue
+                        try: X, sel, ks = load_feats(bb, ds, res, views.split(&quot;+&quot;), keys=keysel(spec))
+                        except FileNotFoundError: continue
+                        if not ks: continue
+                        for c in todo:
+                            t0 = time.time(); acc = evaluate(X, y, sel, ds, c)
+                            rows += [dict(bb=bb, res=res, views=views, spec=spec, clf=c, ds=ds, protocol=p, acc=v, dim=X.shape[1], secs=time.time() - t0) for p, v in acc.items()]
+                            print(f&quot;{bb} {res} {views} {spec} {c} {ds}: {100 * np.mean(list(acc.values())):.1f}&quot;, flush=True)
+        if rows:
+            pd.concat([pd.read_csv(RES_CSV) if RES_CSV.exists() else pd.DataFrame(), pd.DataFrame(rows)]).to_csv(RES_CSV, index=False); rows = []
+
+
+def labels_for(ds):
+    _, items, y = source(ds); return y
+
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument(&quot;cmd&quot;); ap.add_argument(&quot;--bb&quot;, nargs=&quot;+&quot;); ap.add_argument(&quot;--ds&quot;, nargs=&quot;+&quot;, default=DS_ALL)
+    ap.add_argument(&quot;--res&quot;, type=int, nargs=&quot;+&quot;, default=[224]); ap.add_argument(&quot;--views&quot;, default=&quot;c&quot;); ap.add_argument(&quot;--bs&quot;, type=int, default=32)
+    ap.add_argument(&quot;--corrupt&quot;, nargs=&quot;*&quot;, default=None); ap.add_argument(&quot;--enc&quot;, action=&quot;store_true&quot;)
+    ap.add_argument(&quot;--specs&quot;, default=&quot;pooled,cls+mean,last4:cls+mean,all:mean+std,all:cls+mean+std&quot;); ap.add_argument(&quot;--clfs&quot;, default=&quot;lda,knn&quot;)
+    a = ap.parse_args()
+    if a.cmd == &quot;extract&quot;:
+        for bb in a.bb:
+            for res in a.res:
+                for ds in a.ds:
+                    if a.corrupt:
+                        for c in a.corrupt: extract(bb, ds, res, a.views.split(&quot;,&quot;), a.bs, corrupt=c)
+                    else: extract(bb, ds, res, a.views.split(&quot;,&quot;), a.bs, enc=a.enc)
+    elif a.cmd == &quot;eval&quot;:
+        run_eval(a.bb, a.res, a.views.split(&quot;,&quot;), a.specs.split(&quot;,&quot;), a.clfs.split(&quot;,&quot;), a.ds)
+    elif a.cmd == &quot;flops&quot;:
+        rows = [flops(bb, r) for bb in a.bb for r in a.res]
+        f = ROOT / &quot;reports&quot; / &quot;validation&quot; / &quot;fbench_cost.csv&quot;; old = pd.read_csv(f) if f.exists() else pd.DataFrame()
+        new = pd.concat([old, pd.DataFrame(rows)]).drop_duplicates([&quot;bb&quot;, &quot;res&quot;], keep=&quot;last&quot;); new.to_csv(f, index=False); print(pd.DataFrame(rows).round(2))
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre></article>
+      <footer class="footer"><a href="../../../index.html">Атлас текстур</a><a href="../../../project.html">Документация проекта</a></footer>
+    </main>
+    
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

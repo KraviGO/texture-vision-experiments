@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ru" data-root="../../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>fbench_s14_scales.py · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../../ui/site.css">
+  <script defer src="../../../../ui/search-index.js"></script>
+  <script defer src="../../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../../../reports/README.html">Результаты экспериментов</a>
+        <a href="../../../docs/reference/README.html">Справочники</a>
+        <a href="../../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../../../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../../../reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../README.html" aria-current="location"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../../../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../../README.html">Тематические разделы</a><span aria-hidden="true">/</span><a href="../README.html">Открытые проверки</a></nav><h1 class="page-title">fbench_s14_scales.py</h1><p class="material-path"><code>sections/06_open_checks/scripts/fbench_s14_scales.py</code><a download href="../../../../downloads/sections/06_open_checks/scripts/fbench_s14_scales.py">Скачать файл</a></p><article class="prose"><pre><code>#!/usr/bin/env python3
+&quot;&quot;&quot;S14 (VAL): which scales to concatenate, and can the gain from concatenation be had cheaper?
+S13 (docs/reference/research-log.md section 16.9) showed the c&amp;q gain on full MINC-2500 is information, not head capacity: c 79.6, c&amp;q 84.7, c &amp; random features 79.8.
+Blocks are (view, res): c = whole image, q = mean over 4 quadrants at 2x zoom, z = central crop at 2x zoom (1 view), o = 3x3 grid at 3x zoom (9 views),
+qs = std over the 4 quadrant feature vectors (spatial heterogeneity, needs q0..q3). Every block is z-scored and scaled by 1/sqrt(dim), then ridge.
+Cost = forward passes in units of one 224 view (n_views * (res / 224)^2; a ViT&#x27;s attention adds a little more at higher res).
+Phase &#x27;bench&#x27;: the 6 bench datasets (MINC / GTOS = 100-per-class subsets), ridge with LOO lambda, mean over the bench protocols.
+Phase &#x27;full&#x27; (--full): MINC-2500 split1 / GTOS-Mobile official on all data, train -&gt; val, lambda on a held-out 10 % of train (as S13).
+  python sections/06_open_checks/scripts/fbench_s14_scales.py dinov3_sp16 eupe_cnxt [--combos c,c&amp;q,c&amp;z] [--full]      -&gt; reports/validation/s14_scales.csv&quot;&quot;&quot;
+import sys, time
+from pathlib import Path
+import numpy as np, pandas as pd, torch
+ROOT = Path(__file__).resolve().parents[3]; sys.path.insert(0, str(ROOT))
+from shared.lt import fbench as B, data as D  # noqa: E402
+import fbench_s13_capacity as S13  # noqa: E402
+
+SPEC = &quot;all:cls+mean+std+cov&quot;; DS = [&quot;DTD&quot;, &quot;FMD&quot;, &quot;KTH-TIPS2-b&quot;, &quot;Leather&quot;, &quot;MINC-2500&quot;, &quot;GTOS-Mobile&quot;]
+COMBOS = {&quot;c&quot;: [(&quot;c&quot;, 224)], &quot;c&amp;q&quot;: [(&quot;c&quot;, 224), (&quot;q&quot;, 224)], &quot;c&amp;z&quot;: [(&quot;c&quot;, 224), (&quot;z&quot;, 224)], &quot;c&amp;c320&quot;: [(&quot;c&quot;, 224), (&quot;c&quot;, 320)],
+          &quot;c&amp;q160&quot;: [(&quot;c&quot;, 224), (&quot;q&quot;, 160)], &quot;c&amp;q&amp;qs&quot;: [(&quot;c&quot;, 224), (&quot;q&quot;, 224), (&quot;qs&quot;, 224)], &quot;c&amp;q&amp;o&quot;: [(&quot;c&quot;, 224), (&quot;q&quot;, 224), (&quot;o&quot;, 224)]}
+NV = {&quot;q&quot;: 4, &quot;o&quot;: 9, &quot;qs&quot;: 0}
+
+
+def cost(blocks):
+    vs = {(v if v != &quot;qs&quot; else &quot;q&quot;, r) for v, r in blocks}   # qs reuses the 4 quadrant passes of q
+    return sum({&quot;q&quot;: 4, &quot;o&quot;: 9}.get(v, 1) * (r / 224) ** 2 for v, r in vs)
+
+
+def block(bb, ds, view, res):
+    ks = B.keysel(SPEC)
+    if view == &quot;qs&quot;:
+        # Online variance avoids holding four full GTOS feature matrices and
+        # their stack in RAM at once.
+        mean = m2 = None
+        for i in range(4):
+            q = B.load_feats(bb, ds, res, (f&quot;q{i}&quot;,), keys=ks)[0].astype(np.float32, copy=False)
+            if mean is None:
+                mean = q.copy(); m2 = np.zeros_like(q)
+            else:
+                delta = q - mean; mean += delta / (i + 1); m2 += delta * (q - mean)
+            del q
+        X = np.sqrt(m2 / 4); del mean, m2
+    else: X = B.load_feats(bb, ds, res, (view,), keys=ks)[0].astype(np.float32, copy=False)
+    return S13.block(X)
+
+
+def build(bb, ds, blocks):
+    for v, r in blocks:
+        for vv in ([f&quot;q{i}&quot; for i in range(4)] if v == &quot;qs&quot; else [v]):
+            if not all((B.FEATS / bb / f&quot;{ds}_{r}_{vv}{s}.npz&quot;).exists() for s in (&quot;&quot;, &quot;_enc&quot;)): B.extract(bb, ds, r, (vv,), enc=&quot;both&quot;)   # loads the model: GPU
+    Xs = [block(bb, ds, v, r) for v, r in blocks]
+    if len(Xs) == 1: return Xs[0]
+    out = np.empty((len(Xs[0]), sum(x.shape[1] for x in Xs)), np.float32); c = 0
+    for i in range(len(Xs)): w = Xs[i].shape[1]; out[:, c:c + w] = Xs[i]; Xs[i] = None; c += w
+    return out
+
+
+def main():
+    args = sys.argv[1:]; combos = list(COMBOS); full = &quot;--full&quot; in args; args = [a for a in args if a != &quot;--full&quot;]
+    if &quot;--combos&quot; in args: i = args.index(&quot;--combos&quot;); combos = args[i + 1].split(&quot;,&quot;); args = args[:i] + args[i + 2:]
+    if &quot;--cpu&quot; in args: args.remove(&quot;--cpu&quot;); B.DEV = S13.DEV = &quot;cpu&quot;   # only for combos whose features are already cached
+    elif full:
+        # Keep feature extraction on the GPU, but solve the large full-data
+        # eigensystems on the CPU to stay within the 12 GB GPU memory budget.
+        S13.DEV = &quot;cpu&quot;; torch.set_num_threads(12)
+    f = ROOT / &quot;reports&quot; / &quot;validation&quot; / &quot;s14_scales.csv&quot;
+    old = pd.read_csv(f) if f.exists() else pd.DataFrame(columns=[&quot;phase&quot;, &quot;bb&quot;, &quot;ds&quot;, &quot;combo&quot;])
+    done = set(map(tuple, old[[&quot;phase&quot;, &quot;bb&quot;, &quot;ds&quot;, &quot;combo&quot;]].values))
+    for bb in args or [&quot;dinov3_sp16&quot;, &quot;eupe_cnxt&quot;]:
+        for ds in ([&quot;MINC-2500&quot;, &quot;GTOS-Mobile&quot;] if full else DS):
+            for name in combos:
+                key = (&quot;full&quot; if full else &quot;bench&quot;, bb, ds, name)
+                if key in done:
+                    print(f&quot;exists {&#x27; &#x27;.join(key)}&quot;, flush=True); continue
+                t0 = time.time(); bl = COMBOS[name]
+                cache_dir = B.FEATS / bb
+                existing = set(cache_dir.glob(f&quot;{ds}@full_*.npz&quot;)) if full else set()
+                try:
+                    if full:
+                        p = {&quot;MINC-2500&quot;: &quot;split1&quot;, &quot;GTOS-Mobile&quot;: &quot;official&quot;}[ds]; it, pr = D.load(ds); y = it.label.values.astype(int); K = int(y.max()) + 1
+                        tr, va = np.asarray(pr[p][&quot;train&quot;]), np.asarray(pr[p][&quot;val&quot;]); fit, hold = S13.hold_split(it.group.values, tr)
+                        X = build(bb, f&quot;{ds}@full&quot;, bl); h = S13.Ridge(X, y, fit, K).acc(hold, y, S13.LAMS); lam = max(S13.LAMS, key=lambda l: (h[l], l))
+                        m = S13.Ridge(X, y, tr, K); acc = m.acc(va, y, [lam])[lam]; del m; row = dict(phase=&quot;full&quot;, lam=lam)
+                    else:
+                        X = build(bb, ds, bl); sel = np.load(B.FEATS / bb / f&quot;{ds}_224_c.npz&quot;)[&quot;sel&quot;]
+                        acc = float(np.mean(list(B.evaluate(X, B.labels_for(ds), sel, ds, &quot;ridge&quot;).values()))); row = dict(phase=&quot;bench&quot;)
+                    row.update(bb=bb, ds=ds, combo=name, cost=cost(bl), dim=X.shape[1], acc=acc, sec=time.time() - t0); del X
+                    pd.concat([pd.read_csv(f) if f.exists() else pd.DataFrame(), pd.DataFrame([row])]).to_csv(f, index=False)
+                    done.add(key)
+                    print(f&quot;{bb} {row[&#x27;phase&#x27;]} {ds:12s} {name:8s} cost {row[&#x27;cost&#x27;]:4.1f} d={row[&#x27;dim&#x27;]:6d}: {100 * acc:.1f}  ({row[&#x27;sec&#x27;]:.0f}s)&quot;, flush=True)
+                finally:
+                    if full:
+                        # Full-data views are reproducible from the 448 px image cache and can use
+                        # &gt;30 GB together. Retain every pre-existing feature file.
+                        for path in set(cache_dir.glob(f&quot;{ds}@full_*.npz&quot;)) - existing:
+                            path.unlink()
+    r = pd.read_csv(f); r = r[r.phase == (&quot;full&quot; if full else &quot;bench&quot;)].drop_duplicates([&quot;bb&quot;, &quot;ds&quot;, &quot;combo&quot;], keep=&quot;last&quot;)
+    t = r.pivot_table(index=[&quot;bb&quot;, &quot;combo&quot;], columns=&quot;ds&quot;, values=&quot;acc&quot;) * 100
+    if not full: t[&quot;mean6&quot;] = t[[c for c in DS if c in t.columns]].mean(axis=1)
+    print(t.round(1).to_string())
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre></article>
+      <footer class="footer"><a href="../../../../index.html">Атлас текстур</a><a href="../../../../project.html">Документация проекта</a></footer>
+    </main>
+    
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ru" data-root="../../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>fbench_lr_check.py · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../../ui/site.css">
+  <script defer src="../../../../ui/search-index.js"></script>
+  <script defer src="../../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../../../reports/README.html">Результаты экспериментов</a>
+        <a href="../../../docs/reference/README.html">Справочники</a>
+        <a href="../../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../../../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../../../reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../README.html" aria-current="location"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../../../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../../README.html">Тематические разделы</a><span aria-hidden="true">/</span><a href="../README.html">Открытые проверки</a></nav><h1 class="page-title">fbench_lr_check.py</h1><p class="material-path"><code>sections/06_open_checks/scripts/fbench_lr_check.py</code><a download href="../../../../downloads/sections/06_open_checks/scripts/fbench_lr_check.py">Скачать файл</a></p><article class="prose"><pre><code>#!/usr/bin/env python3
+&quot;&quot;&quot;Is the logistic-regression probe a fair (well-tuned) baseline, and why does ridge beat it? VAL only, same features (CLS + mean of the last 4 blocks, view c, 224).
+The ablation on test (docs/reference/research-log.md section 16) showed that swapping LR for ridge on identical features gives most of the gain over the probe.
+Run 1 (logs/fbench/lr_check_run1.log) showed L-BFGS converges and matches scikit-learn, but the lambda grid of the final LR (1e-4..1e-2) is too narrow on Leather.
+Variants (lambda chosen on train only):
+  lr          as in the final: grid 1e-4..1e-2, random 3-fold CV
+  lr_wide     grid 1e-7..1e-1 (half decades), random 3-fold CV, 400 / 1500 L-BFGS iterations
+  lr_wide_g   same, but 3-fold CV by GROUPS (physical sample / video sequence / duplicate cluster): frames of one group never in both parts
+  ridge       as in the final: closed-form LOO, grid 1e-2..1e2 (relative to the mean squared singular value)
+  ridge_wide  LOO, grid 1e-4..1e2
+  ridge_g     grid 1e-4..1e2, 3-fold CV by groups
+Protocols: the bench ones (2 per dataset; MINC / GTOS = 100-per-class subsets) and FULL MINC split1 / GTOS-Mobile official (train -&gt; val).
+Writes reports/validation/lr_check.csv.   python sections/06_open_checks/scripts/fbench_lr_check.py dinov3_sp16 eupe_cnxt&quot;&quot;&quot;
+import math, sys, time
+from pathlib import Path
+import numpy as np, pandas as pd, torch, torch.nn.functional as F
+ROOT = Path(__file__).resolve().parents[3]; sys.path.insert(0, str(ROOT))
+from shared.lt import fbench as B, data as D  # noqa: E402
+
+DEV = B.DEV; INFO = {}
+LR_NARROW = (1e-4, 3e-4, 1e-3, 3e-3, 1e-2); LR_WIDE = tuple(float(10.0 ** e) for e in np.arange(-7, -0.9, 0.5))
+R_NARROW = (1e-2, 3e-2, 1e-1, 3e-1, 1, 3, 10, 30, 100); R_WIDE = (1e-4, 3e-4, 1e-3, 3e-3) + R_NARROW
+
+
+def folds_of(n, groups):
+    &quot;&quot;&quot;3 folds over rows; with groups, whole groups go to one fold.&quot;&quot;&quot;
+    g = np.arange(n) if groups is None else np.unique(groups, return_inverse=True)[1]
+    perm = np.random.default_rng(0).permutation(g.max() + 1); fold_of_group = np.empty_like(perm); fold_of_group[perm] = np.arange(len(perm)) % 3
+    f = fold_of_group[g]; return [torch.from_numpy(np.where(f == i)[0]).to(DEV) for i in range(3)]
+
+
+def lr(Xtr, ytr, Xte, K, lams, it_cv, it_fin, groups=None):
+    Xtr, Xte = B._std(Xtr, Xte); Xtr, Xte = Xtr / math.sqrt(Xtr.shape[1]), Xte / math.sqrt(Xtr.shape[1])
+    fo = folds_of(len(ytr), groups); best, bl = -1, lams[0]
+    for lam in lams:
+        acc = 0
+        for i in range(3):
+            te = fo[i]; tr = torch.cat([fo[j] for j in range(3) if j != i])
+            W, b = B._lr_fit(Xtr[tr], ytr[tr], K, lam, iters=it_cv); acc += ((Xtr[te] @ W + b).argmax(1) == ytr[te]).float().mean().item()
+        if acc &gt; best: best, bl = acc, lam
+    W, b = B._lr_fit(Xtr, ytr, K, bl, iters=it_fin)
+    INFO.update(lam=bl, train_acc=float(((Xtr @ W + b).argmax(1) == ytr).float().mean()))
+    return (Xte @ W + b).argmax(1)
+
+
+def _prep_ridge(Xtr, ytr, Xte, K):
+    Xtr, Xte = B._std(Xtr, Xte); mu = Xtr.mean(0, keepdim=True); Y = F.one_hot(ytr, K).float()
+    return Xtr - mu, Xte - mu, Y - Y.mean(0, keepdim=True)
+
+
+def _ridge_solver(X, Y):
+    &quot;&quot;&quot;W(lam) for all lambdas from one eigendecomposition of the Gram matrix (primal; d = 3072 at most here).&quot;&quot;&quot;
+    G = X.T @ X; e, V = torch.linalg.eigh(G); P = V.T @ (X.T @ Y); scale = e.clamp(min=0).sum() / min(X.shape)
+    return lambda lam: V @ (P / (e + lam * scale)[:, None])
+
+
+def ridge_loo(Xtr, ytr, Xte, K, lams):
+    Xtr, Xte, Y = _prep_ridge(Xtr, ytr, Xte, K)
+    if len(Xtr) &gt; 20000:   # as in lt/fbench.ridge: lambda on a 20k subset, solve on all of train
+        sub = torch.randperm(len(Xtr), generator=torch.Generator().manual_seed(0))[:20000].to(DEV)
+        bl = B._ridge_loo(Xtr[sub], ytr[sub], Y[sub] - Y[sub].mean(0, keepdim=True), lams)[0]
+    else: bl = B._ridge_loo(Xtr, ytr, Y, lams)[0]
+    W = _ridge_solver(Xtr, Y)(bl); INFO.update(lam=bl, train_acc=float(((Xtr @ W).argmax(1) == ytr).float().mean()))
+    return (Xte @ W).argmax(1)
+
+
+def ridge_cv(Xtr, ytr, Xte, K, lams, groups):
+    Xtr, Xte, Y = _prep_ridge(Xtr, ytr, Xte, K); fo = folds_of(len(ytr), groups); acc = np.zeros(len(lams))
+    for i in range(3):
+        te = fo[i]; tr = torch.cat([fo[j] for j in range(3) if j != i]); solve = _ridge_solver(Xtr[tr], Y[tr])
+        for k, lam in enumerate(lams): acc[k] += ((Xtr[te] @ solve(lam)).argmax(1) == ytr[te]).float().mean().item()
+    bl = lams[int(acc.argmax())]; W = _ridge_solver(Xtr, Y)(bl); INFO.update(lam=bl, train_acc=float(((Xtr @ W).argmax(1) == ytr).float().mean()))
+    return (Xte @ W).argmax(1)
+
+
+V = {&quot;lr&quot;: lambda X, y, Xt, K, g: lr(X, y, Xt, K, LR_NARROW, 80, 150),
+     &quot;lr_wide&quot;: lambda X, y, Xt, K, g: lr(X, y, Xt, K, LR_WIDE, 400, 1500),
+     &quot;lr_wide_g&quot;: lambda X, y, Xt, K, g: lr(X, y, Xt, K, LR_WIDE, 400, 1500, groups=g),
+     &quot;ridge&quot;: lambda X, y, Xt, K, g: ridge_loo(X, y, Xt, K, R_NARROW),
+     &quot;ridge_wide&quot;: lambda X, y, Xt, K, g: ridge_loo(X, y, Xt, K, R_WIDE),
+     &quot;ridge_g&quot;: lambda X, y, Xt, K, g: ridge_cv(X, y, Xt, K, R_WIDE, g)}
+
+
+def run(bb, name, X, y, groups, prots, rows):
+    yy = torch.from_numpy(y).long().to(DEV); Xg = torch.from_numpy(X).to(DEV); K = int(y.max()) + 1; out = []
+    for p, (tr, va) in prots.items():
+        g = groups[tr]; grouped = len(np.unique(g)) &lt; len(g)
+        trt, vat = torch.as_tensor(tr, device=DEV), torch.as_tensor(va, device=DEV)
+        for v, f in V.items():
+            if v.endswith(&quot;_g&quot;) and not grouped: continue    # every image is its own group: identical to the random-CV variant
+            INFO.clear(); t0 = time.time(); pred = f(Xg[trt], yy[trt], Xg[vat], K, g)
+            rows.append(dict(bb=bb, ds=name, protocol=p, clf=v, acc=float((pred == yy[vat]).float().mean()), sec=time.time() - t0, n_groups=len(np.unique(g)), **INFO))
+            out.append(f&quot;{v} {100 * rows[-1][&#x27;acc&#x27;]:.1f} (λ {INFO[&#x27;lam&#x27;]:.0e}, tr {100 * INFO[&#x27;train_acc&#x27;]:.0f})&quot;)
+        print(f&quot;{bb} {name} {p}: &quot; + &quot; | &quot;.join(out), flush=True); out = []
+
+
+def main():
+    spec = B.keysel(&quot;last4:cls+mean&quot;); f = ROOT / &quot;reports&quot; / &quot;validation&quot; / &quot;lr_check.csv&quot;
+    args = sys.argv[1:]; full_only = &quot;--full-only&quot; in args; args = [a for a in args if a != &quot;--full-only&quot;]
+    for bb in args or [&quot;dinov3_sp16&quot;, &quot;eupe_cnxt&quot;]:
+        rows = []
+        for ds in ([] if full_only else [&quot;DTD&quot;, &quot;FMD&quot;, &quot;KTH-TIPS2-b&quot;, &quot;Leather&quot;, &quot;MINC-2500&quot;, &quot;GTOS-Mobile&quot;]):     # bench protocols (MINC / GTOS: 100-per-class subsets)
+            X, sel, _ = B.load_feats(bb, ds, 224, (&quot;c&quot;,), keys=spec); y = B.labels_for(ds); it, _ = D.load(ds); items = B.source(ds)[1]
+            pos = {int(s): i for i, s in enumerate(sel)}; groups = it.group.values[np.asarray(items)[np.asarray(sel)]]
+            prots = {p: (np.array([pos[i] for i in tr]), np.array([pos[i] for i in va])) for p, (tr, va) in list(B.protocols(ds).items())[:2]}
+            run(bb, ds, X, y, groups, prots, rows)
+        for ds, p in [(&quot;MINC-2500&quot;, &quot;split1&quot;), (&quot;GTOS-Mobile&quot;, &quot;official&quot;)]:                # full data: train -&gt; val of the final protocol
+            X, sel, _ = B.load_feats(bb, f&quot;{ds}@full&quot;, 224, (&quot;c&quot;,), keys=spec); it, pr = D.load(ds)
+            run(bb, f&quot;{ds}@full&quot;, X, it.label.values, it.group.values, {p: (np.asarray(pr[p][&quot;train&quot;]), np.asarray(pr[p][&quot;val&quot;]))}, rows)
+        pd.concat([pd.read_csv(f) if f.exists() else pd.DataFrame(), pd.DataFrame(rows)]).to_csv(f, index=False)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre></article>
+      <footer class="footer"><a href="../../../../index.html">Атлас текстур</a><a href="../../../../project.html">Документация проекта</a></footer>
+    </main>
+    
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

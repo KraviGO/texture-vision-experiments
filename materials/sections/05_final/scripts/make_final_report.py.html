@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ru" data-root="../../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>make_final_report.py · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../../ui/site.css">
+  <script defer src="../../../../ui/search-index.js"></script>
+  <script defer src="../../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../../../reports/README.html">Результаты экспериментов</a>
+        <a href="../../../docs/reference/README.html">Справочники</a>
+        <a href="../../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../../../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../../../reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../README.html" aria-current="location"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../../../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../../README.html">Тематические разделы</a><span aria-hidden="true">/</span><a href="../README.html">Итоговая оценка на тесте</a></nav><h1 class="page-title">make_final_report.py</h1><p class="material-path"><code>sections/05_final/scripts/make_final_report.py</code><a download href="../../../../downloads/sections/05_final/scripts/make_final_report.py">Скачать файл</a></p><article class="prose"><pre><code>#!/usr/bin/env python3
+&quot;&quot;&quot;reports/final_test/results.csv (sections/05_final/scripts/final.py, TEST) -&gt; reports/final_test/FINAL_EVALUATION.md: accuracy per dataset, overall mean, paired comparison ours vs probe on the same backbone
+(Wilcoxon signed-rank over dataset x split pairs, Holm correction over backbones), ablations, wins per dataset, cost.
+  python sections/05_final/scripts/make_final_report.py&quot;&quot;&quot;
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from scipy.stats import wilcoxon
+
+ROOT = Path(__file__).resolve().parents[3]
+DS = [&quot;DTD&quot;, &quot;FMD&quot;, &quot;KTH-TIPS2-b&quot;, &quot;Leather&quot;, &quot;MINC-2500&quot;, &quot;GTOS-Mobile&quot;]
+COST = {&quot;dinov2_s14&quot;: (22.1, 6.1), &quot;dinov3_sp16&quot;: (28.7, 6.1), &quot;eupe_s16&quot;: (21.6, 4.7), &quot;eupe_cnxt&quot;: (27.8, 4.5), &quot;REF_dinov3_l16&quot;: (303.1, 62.8)}
+
+
+def md(df, nd=1):
+    d = df.reset_index()
+    for c in d.columns:
+        if d[c].dtype.kind == &quot;f&quot;: d[c] = d[c].map(lambda x: &quot;&quot; if pd.isna(x) else f&quot;{x:.{nd}f}&quot;)
+    d = d.fillna(&quot;&quot;).astype(str)
+    return &quot;\n&quot;.join([&quot;| &quot; + &quot; | &quot;.join(map(str, d.columns)) + &quot; |&quot;, &quot;|&quot; + &quot;---|&quot; * len(d.columns)] + [&quot;| &quot; + &quot; | &quot;.join(r) + &quot; |&quot; for r in d.values])
+
+
+def holm(ps):
+    order = np.argsort(ps); m = len(ps); adj = np.empty(m); run = 0
+    for r, i in enumerate(order): run = max(run, (m - r) * ps[i]); adj[i] = min(1, run)
+    return adj
+
+
+def main():
+    d = pd.read_csv(ROOT / &quot;reports&quot; / &quot;final_test&quot; / &quot;results.csv&quot;).drop_duplicates([&quot;pipe&quot;, &quot;ds&quot;, &quot;protocol&quot;], keep=&quot;last&quot;)
+    d[&quot;kth&quot;] = np.where(d.ds == &quot;KTH-TIPS2-b&quot;, np.where(d.protocol.str.startswith(&quot;std&quot;), &quot;std&quot;, &quot;f&quot;), &quot;&quot;)
+    d[&quot;dsx&quot;] = np.where(d.kth == &quot;std&quot;, &quot;KTH-TIPS2-b (1 обр.)&quot;, d.ds)
+    t = d.groupby([&quot;pipe&quot;, &quot;dsx&quot;]).acc.mean().unstack(&quot;dsx&quot;) * 100
+    cols = [c for c in DS + [&quot;KTH-TIPS2-b (1 обр.)&quot;] if c in t.columns]; t = t[cols]
+    main6 = [c for c in DS if c in t.columns]; t[&quot;mean6&quot;] = t[main6].mean(axis=1, skipna=False)
+    t[&quot;bb&quot;] = [d[d[&quot;pipe&quot;] == p].bb.iloc[0] for p in t.index]
+    t[&quot;params_M&quot;] = t.bb.map(lambda b: COST.get(b, (np.nan, np.nan))[0])
+    t[&quot;GFLOPs&quot;] = [COST.get(b, (np.nan, np.nan))[1] * (5 if &quot;q&quot; in d[d[&quot;pipe&quot;] == p].views.iloc[0] else 1) for p, b in zip(t.index, t.bb)]
+    t = t.sort_values(&quot;mean6&quot;, ascending=False)
+    out = [&quot;# Итоговая оценка на тесте с фиксированными весами сети\n&quot;,
+           &quot;Исходные измерения находятся в [results.csv](results.csv), сводку строит [генератор отчёта](../../sections/05_final/scripts/make_final_report.py). Конфигурация с усреднением выбрана на val до этого запуска (`docs/reference/research-log.md` §15.14); &quot;
+           &quot;классификатор обучается на train + val каждого протокола, оценка — на test. DTD — 10 сплитов, FMD — 10, KTH-TIPS2-b — 4 фолда «3 образца → 4-й» &quot;
+           &quot;(стандарт литературы) и отдельно «1 образец → 3» (строка «1 обр.», в среднее не входит), Leather — 5 фолдов (`gray_norm`), MINC-2500 — 5 сплитов (полные данные), &quot;
+           &quot;GTOS-Mobile — официальный сплит (полные данные). `mean6` — среднее по 6 основным датасетам. GFLOPs — на изображение (5 видов для `c+q`).\n&quot;,
+           &quot;Усиленный зонд `probeW` посчитан частично. Актуальное покрытие и ограничения описаны в [главе об открытых проверках](../../docs/book/08-status.md#082-усиленный-зонд-и-проверка-lr).\n&quot;,
+           &quot;Имена строк в таблицах совпадают с полем `pipe` в CSV. `ours` — усреднение признаков целого кадра и квадрантов (`c+q`), `v31` — их склейка в один вектор (`c&amp;q`), `probe` — стандартный линейный зонд.\n&quot;,
+           md(t.drop(columns=&quot;bb&quot;).round(2), 1), &quot;&quot;]
+    # paired comparisons on the same backbone: (pipeline A, pipeline B, title, note)
+    comps = [(&quot;ours&quot;, &quot;probe&quot;, &quot;Наш пайплайн против стандартного линейного зонда на том же бэкбоне&quot;,
+              &quot;Зонд: CLS + mean последних 4 блоков (у CNN — mean 4 стадий), логистическая регрессия (C по CV на train), один вид 224 px. Наш пайплайн дороже в 5 раз (5 видов).&quot;),
+             (&quot;ours&quot;, &quot;probeTTA&quot;, &quot;При равных GFLOPs: наш пайплайн против зонда с теми же 5 видами&quot;,
+              &quot;Зонд с тем же мультикропом (признаки целого кадра и 4 квадрантов усредняются) — одинаковая стоимость, разница только в признаках и классификаторе.&quot;),
+             (&quot;ablB_noms&quot;, &quot;probe&quot;, &quot;При равных GFLOPs: наш набор признаков на одном виде против зонда&quot;,
+              &quot;Один вид 224 px у обоих; разница — признаки (CLS + mean + std + ковариация 5 уровней) и ridge вместо LR.&quot;),
+             (&quot;v31&quot;, &quot;ours&quot;, &quot;Склейка `c&amp;q` и усреднение `c+q`&quot;,
+              &quot;Выбрано на val (S12, `docs/reference/research-log.md` §15.16) **после** первого просмотра теста с усреднением. Склейку оценивали на том же тесте как исследовательский вариант. Стоимость одинаковая.&quot;),
+             (&quot;v31&quot;, &quot;probe&quot;, &quot;Склейка признаков и стандартный линейный зонд&quot;, &quot;&quot;),
+             (&quot;ours&quot;, &quot;probeW&quot;, &quot;Наш пайплайн против усиленного зонда (LR с широкой сеткой λ)&quot;,
+              &quot;Проверка силы базовой линии (`docs/reference/research-log.md` §16.6): у LR зонда сетка λ 1e-4…1e-2 недообучает Leather; `probeW` — сетка 1e-7…1e-1, 400 / 1500 итераций L-BFGS (выбор по val).&quot;),
+             (&quot;v31&quot;, &quot;probeW&quot;, &quot;Склейка признаков и усиленный линейный зонд&quot;, &quot;&quot;)]
+    for A, Bp, title, note in comps:
+        rows = []; ps = []
+        for bb in d.bb.unique():
+            a, b = f&quot;{A}_{bb}&quot;, f&quot;{Bp}_{bb}&quot;
+            if a not in set(d[&quot;pipe&quot;]) or b not in set(d[&quot;pipe&quot;]): continue
+            m = d[d[&quot;pipe&quot;] == a].merge(d[d[&quot;pipe&quot;] == b], on=[&quot;ds&quot;, &quot;protocol&quot;], suffixes=(&quot;_o&quot;, &quot;_p&quot;)); m = m[m.kth_o != &quot;std&quot;]
+            diff = (m.acc_o - m.acc_p) * 100
+            p = wilcoxon(diff).pvalue if (diff != 0).any() else 1.0; ps.append(p)
+            per = m.assign(diff=diff).groupby(&quot;ds&quot;)[&quot;diff&quot;].mean()
+            rows.append(dict(backbone=bb, pairs=len(m), mean_gain_pp=diff.mean(), wins=int((per &gt; 0).sum()), datasets=len(per), wilcoxon_p=p, **{f&quot;Δ {k}&quot;: v for k, v in per.items()}))
+        if rows:
+            r = pd.DataFrame(rows); r[&quot;holm_p&quot;] = holm(np.array(ps))
+            for c in (&quot;wilcoxon_p&quot;, &quot;holm_p&quot;): r[c] = r[c].map(lambda x: f&quot;{x:.1e}&quot;)
+            out += [f&quot;## {title}\n&quot;, f&quot;`{A}` − `{Bp}`, п.п. {note} Пары — (датасет × сплит), KTH «1 обр.» исключён; Уилкоксон, поправка Холма по бэкбонам.\n&quot;,
+                    md(r.set_index(&quot;backbone&quot;).round(4), 2), &quot;&quot;]
+    abl = t[t.index.str.startswith((&quot;abl&quot;, &quot;probeTTA&quot;)) | t.index.isin([f&quot;{k}_{b}&quot; for k in (&quot;ours&quot;, &quot;probe&quot;) for b in (&quot;dinov3_sp16&quot;, &quot;eupe_cnxt&quot;)])]
+    if len(abl): out += [&quot;## Абляции (тот же бэкбон)\n&quot;, &quot;`ablA` — тот же зонд, но ridge вместо LR; `ablB` — наш набор признаков без мультикропа; `ablC` — мультикроп, но только mean + std (без CLS и ковариации); &quot;
+                         &quot;`probeTTA` — зонд с теми же 5 видами.\n&quot;,
+                         md(abl.drop(columns=&quot;bb&quot;).round(2), 1), &quot;&quot;]
+    rf = ROOT / &quot;reports&quot; / &quot;validation&quot; / &quot;robust.csv&quot;
+    if rf.exists():
+        r = pd.read_csv(rf); r[&quot;views&quot;] = r.get(&quot;views&quot;, pd.Series(&quot;c&quot;, index=r.index)).fillna(&quot;c&quot;)
+        r = r.drop_duplicates([&quot;bb&quot;, &quot;ds&quot;, &quot;spec&quot;, &quot;views&quot;, &quot;corruption&quot;], keep=&quot;last&quot;); r[&quot;cfg&quot;] = r.views + &quot; · &quot; + r.spec
+        cl = r[r.corruption == &quot;clean&quot;].groupby([&quot;bb&quot;, &quot;cfg&quot;]).acc.mean() * 100; mc = r[r.corruption != &quot;clean&quot;].groupby([&quot;bb&quot;, &quot;cfg&quot;]).acc.mean() * 100
+        rt = pd.DataFrame({&quot;clean&quot;: cl, &quot;mCA (12 искажений)&quot;: mc, &quot;падение&quot;: cl - mc})
+        out += [&quot;## Устойчивость к 12 искажениям (VAL, ridge; `sections/06_open_checks/scripts/fbench_s8_robust.py`)\n&quot;,
+                &quot;Классификатор обучен на чистых train-признаках, применяется к искажённым val-картинкам (яркость, контраст, гамма ±, сдвиг цвета, размытие, шум, поворот 30°, зум 1.5, даунсэмплинг 0.5). &quot;
+                &quot;Среднее по DTD, FMD, KTH-TIPS2-b, Leather. mCA — средняя точность по искажениям.\n&quot;, md(rt.round(2), 1), &quot;&quot;]
+    (ROOT / &quot;reports&quot; / &quot;final_test&quot; / &quot;FINAL_EVALUATION.md&quot;).write_text(&quot;\n&quot;.join(out) + &quot;\n&quot;); print(&quot;reports/final_test/FINAL_EVALUATION.md written&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre></article>
+      <footer class="footer"><a href="../../../../index.html">Атлас текстур</a><a href="../../../../project.html">Документация проекта</a></footer>
+    </main>
+    
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

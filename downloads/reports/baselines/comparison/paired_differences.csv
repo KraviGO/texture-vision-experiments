@@ -1,0 +1,114 @@
+dataset,comparison,diff,lo,hi,excludes_zero
+Kylberg,"fine-tuned - frozen multi, resnet18 (rgb)",-0.002,-0.0078,0.0022,False
+Kylberg,"fine-tuned - frozen multi, mobilenet_v3_large (rgb)",-0.1348,-0.1893,-0.0824,True
+Kylberg,"fine-tuned - frozen multi, efficientnet_b0 (rgb)",-0.0058,-0.0127,0.0005,False
+Kylberg,frozen resnet18: multi - final (rgb),0.002,0.0007,0.0038,True
+Kylberg,frozen resnet18: rgb - gray_norm (multi),0.0,0.0,0.0,False
+Kylberg,frozen resnet18 multi - LBP+GLCM_norm RF,0.0221,0.0103,0.0366,True
+Kylberg,frozen resnet50: multi - final (rgb),0.0025,0.0007,0.0047,True
+Kylberg,frozen resnet50: rgb - gray_norm (multi),0.0,0.0,0.0,False
+Kylberg,frozen resnet50 multi - LBP+GLCM_norm RF,0.0237,0.0123,0.0377,True
+Kylberg,frozen mobilenet_v3_large: multi - final (rgb),0.0004,0.0,0.0011,False
+Kylberg,frozen mobilenet_v3_large: rgb - gray_norm (multi),0.0002,-0.0004,0.0009,False
+Kylberg,frozen mobilenet_v3_large multi - LBP+GLCM_norm RF,0.0234,0.0118,0.0375,True
+Kylberg,frozen efficientnet_b0: multi - final (rgb),0.0007,0.0,0.0018,False
+Kylberg,frozen efficientnet_b0: rgb - gray_norm (multi),-0.0013,-0.004,0.0009,False
+Kylberg,frozen efficientnet_b0 multi - LBP+GLCM_norm RF,0.0214,0.0098,0.0357,True
+Kylberg,frozen dinov2_s14: multi - final (rgb),0.0,0.0,0.0,False
+Kylberg,frozen dinov2_s14: rgb - gray_norm (multi),0.0,0.0,0.0,False
+Kylberg,frozen dinov2_s14 multi - LBP+GLCM_norm RF,0.0237,0.0123,0.0377,True
+Kylberg,frozen dinov2_b14: multi - final (rgb),0.0,0.0,0.0,False
+Kylberg,frozen dinov2_b14: rgb - gray_norm (multi),0.0002,0.0,0.0007,False
+Kylberg,frozen dinov2_b14 multi - LBP+GLCM_norm RF,0.0237,0.0123,0.0377,True
+Kylberg,"dinov2_b14 - resnet50 (frozen multi, rgb)",0.0,0.0,0.0,False
+Kylberg,"dinov2_b14 - dinov2_s14 (frozen multi, rgb)",0.0,0.0,0.0,False
+Kylberg,"dinov2_s14 - resnet18 (frozen multi, rgb)",0.0016,0.0,0.0045,False
+Kylberg,efficientnet_b0 - resnet18 (fine-tuned rgb),-0.0045,-0.0096,-0.0004,True
+Kylberg,mobilenet_v3_large - resnet18 (fine-tuned rgb),-0.1315,-0.1873,-0.079,True
+KTH-TIPS2-b,"fine-tuned - frozen multi, resnet18 (rgb)",-0.0663,-0.1284,-0.013,True
+KTH-TIPS2-b,"fine-tuned rgb - gray_norm, resnet18",0.0158,-0.068,0.093,False
+KTH-TIPS2-b,"fine-tuned - frozen multi, mobilenet_v3_large (rgb)",-0.0343,-0.0901,0.0112,False
+KTH-TIPS2-b,"fine-tuned rgb - gray_norm, mobilenet_v3_large",0.1547,0.0667,0.2473,True
+KTH-TIPS2-b,"fine-tuned - frozen multi, efficientnet_b0 (rgb)",-0.076,-0.1385,-0.0229,True
+KTH-TIPS2-b,"fine-tuned rgb - gray_norm, efficientnet_b0",0.0299,-0.0362,0.0987,False
+KTH-TIPS2-b,frozen resnet18: multi - final (rgb),0.0181,-0.0099,0.0446,False
+KTH-TIPS2-b,frozen resnet18: rgb - gray_norm (multi),0.0598,-0.0149,0.1322,False
+KTH-TIPS2-b,frozen resnet18 multi - LBP+GLCM_norm RF,0.2138,0.1429,0.2904,True
+KTH-TIPS2-b,frozen resnet50: multi - final (rgb),0.0293,0.0008,0.0606,True
+KTH-TIPS2-b,frozen resnet50: rgb - gray_norm (multi),0.0314,-0.0164,0.0817,False
+KTH-TIPS2-b,frozen resnet50 multi - LBP+GLCM_norm RF,0.2241,0.1534,0.3016,True
+KTH-TIPS2-b,frozen mobilenet_v3_large: multi - final (rgb),0.008,-0.0036,0.0227,False
+KTH-TIPS2-b,frozen mobilenet_v3_large: rgb - gray_norm (multi),0.0343,-0.0099,0.0793,False
+KTH-TIPS2-b,frozen mobilenet_v3_large multi - LBP+GLCM_norm RF,0.2037,0.1418,0.2698,True
+KTH-TIPS2-b,frozen efficientnet_b0: multi - final (rgb),0.0099,0.0025,0.0189,True
+KTH-TIPS2-b,frozen efficientnet_b0: rgb - gray_norm (multi),0.0838,0.0299,0.1427,True
+KTH-TIPS2-b,frozen efficientnet_b0 multi - LBP+GLCM_norm RF,0.2376,0.1669,0.3159,True
+KTH-TIPS2-b,frozen dinov2_s14: multi - final (rgb),0.0006,-0.0137,0.0175,False
+KTH-TIPS2-b,frozen dinov2_s14: rgb - gray_norm (multi),0.0183,-0.0253,0.0642,False
+KTH-TIPS2-b,frozen dinov2_s14 multi - LBP+GLCM_norm RF,0.2689,0.1965,0.3527,True
+KTH-TIPS2-b,frozen dinov2_b14: multi - final (rgb),0.0076,-0.0044,0.0198,False
+KTH-TIPS2-b,frozen dinov2_b14: rgb - gray_norm (multi),0.0253,0.0021,0.0526,True
+KTH-TIPS2-b,frozen dinov2_b14 multi - LBP+GLCM_norm RF,0.3123,0.2357,0.3963,True
+KTH-TIPS2-b,"dinov2_b14 - resnet50 (frozen multi, rgb)",0.0882,0.0379,0.1477,True
+KTH-TIPS2-b,"dinov2_b14 - dinov2_s14 (frozen multi, rgb)",0.0434,0.0112,0.0836,True
+KTH-TIPS2-b,"dinov2_s14 - resnet18 (frozen multi, rgb)",0.0551,0.0181,0.109,True
+KTH-TIPS2-b,efficientnet_b0 - resnet18 (fine-tuned rgb),0.0141,-0.0305,0.0743,False
+KTH-TIPS2-b,mobilenet_v3_large - resnet18 (fine-tuned rgb),0.0219,-0.0076,0.0596,False
+DTD,"fine-tuned - frozen multi, resnet18 (rgb)",-0.0272,-0.0451,-0.0087,True
+DTD,"fine-tuned rgb - gray_norm, resnet18",0.0402,0.0201,0.0603,True
+DTD,"fine-tuned - frozen multi, mobilenet_v3_large (rgb)",-0.0424,-0.0614,-0.0223,True
+DTD,"fine-tuned rgb - gray_norm, mobilenet_v3_large",0.075,0.0554,0.0951,True
+DTD,"fine-tuned - frozen multi, efficientnet_b0 (rgb)",-0.0614,-0.0821,-0.0418,True
+DTD,"fine-tuned rgb - gray_norm, efficientnet_b0",0.0391,0.0196,0.0592,True
+DTD,frozen resnet18: multi - final (rgb),0.0375,0.0228,0.0522,True
+DTD,frozen resnet18: rgb - gray_norm (multi),0.0647,0.0451,0.0848,True
+DTD,frozen resnet18 multi - LBP+GLCM_norm RF,0.3832,0.3565,0.4082,True
+DTD,frozen resnet50: multi - final (rgb),0.0435,0.0299,0.0565,True
+DTD,frozen resnet50: rgb - gray_norm (multi),0.0408,0.0244,0.0598,True
+DTD,frozen resnet50 multi - LBP+GLCM_norm RF,0.4429,0.4185,0.469,True
+DTD,frozen mobilenet_v3_large: multi - final (rgb),0.0141,0.0038,0.0245,True
+DTD,frozen mobilenet_v3_large: rgb - gray_norm (multi),0.0446,0.025,0.063,True
+DTD,frozen mobilenet_v3_large multi - LBP+GLCM_norm RF,0.4016,0.3745,0.4283,True
+DTD,frozen efficientnet_b0: multi - final (rgb),0.013,0.0043,0.0217,True
+DTD,frozen efficientnet_b0: rgb - gray_norm (multi),0.0652,0.0446,0.0853,True
+DTD,frozen efficientnet_b0 multi - LBP+GLCM_norm RF,0.4043,0.3777,0.4293,True
+DTD,frozen dinov2_s14: multi - final (rgb),0.0011,-0.0098,0.0125,False
+DTD,frozen dinov2_s14: rgb - gray_norm (multi),0.0125,0.0,0.0266,False
+DTD,frozen dinov2_s14 multi - LBP+GLCM_norm RF,0.5038,0.4777,0.5294,True
+DTD,frozen dinov2_b14: multi - final (rgb),0.013,0.0027,0.0239,True
+DTD,frozen dinov2_b14: rgb - gray_norm (multi),0.0207,0.0087,0.0326,True
+DTD,frozen dinov2_b14 multi - LBP+GLCM_norm RF,0.5451,0.5207,0.5696,True
+DTD,"dinov2_b14 - resnet50 (frozen multi, rgb)",0.1022,0.0832,0.1217,True
+DTD,"dinov2_b14 - dinov2_s14 (frozen multi, rgb)",0.0413,0.0277,0.0549,True
+DTD,"dinov2_s14 - resnet18 (frozen multi, rgb)",0.1207,0.1,0.1418,True
+DTD,efficientnet_b0 - resnet18 (fine-tuned rgb),-0.013,-0.0326,0.0082,False
+DTD,mobilenet_v3_large - resnet18 (fine-tuned rgb),0.0033,-0.0169,0.0239,False
+Leather,"fine-tuned - frozen multi, resnet18 (rgb)",-0.0203,-0.0331,-0.0092,True
+Leather,"fine-tuned rgb - gray_norm, resnet18",0.1069,0.0911,0.1242,True
+Leather,"fine-tuned - frozen multi, mobilenet_v3_large (rgb)",-0.1042,-0.1194,-0.0892,True
+Leather,"fine-tuned rgb - gray_norm, mobilenet_v3_large",0.3611,0.337,0.3859,True
+Leather,"fine-tuned - frozen multi, efficientnet_b0 (rgb)",-0.0547,-0.0647,-0.0439,True
+Leather,"fine-tuned rgb - gray_norm, efficientnet_b0",0.1306,0.1132,0.1488,True
+Leather,frozen resnet18: multi - final (rgb),0.03,0.0233,0.0368,True
+Leather,frozen resnet18: rgb - gray_norm (multi),0.0686,0.0565,0.0812,True
+Leather,frozen resnet18 multi - LBP+GLCM_norm RF,0.1647,0.1471,0.1831,True
+Leather,frozen resnet50: multi - final (rgb),0.0567,0.046,0.0687,True
+Leather,frozen resnet50: rgb - gray_norm (multi),0.0497,0.0393,0.0608,True
+Leather,frozen resnet50 multi - LBP+GLCM_norm RF,0.1636,0.1457,0.1823,True
+Leather,frozen mobilenet_v3_large: multi - final (rgb),0.0106,0.0061,0.0149,True
+Leather,frozen mobilenet_v3_large: rgb - gray_norm (multi),0.0861,0.0735,0.0989,True
+Leather,frozen mobilenet_v3_large multi - LBP+GLCM_norm RF,0.1633,0.1451,0.182,True
+Leather,frozen efficientnet_b0: multi - final (rgb),0.0058,0.0027,0.0094,True
+Leather,frozen efficientnet_b0: rgb - gray_norm (multi),0.1078,0.0929,0.1231,True
+Leather,frozen efficientnet_b0 multi - LBP+GLCM_norm RF,0.1678,0.1498,0.1866,True
+Leather,frozen dinov2_s14: multi - final (rgb),0.02,0.0142,0.0257,True
+Leather,frozen dinov2_s14: rgb - gray_norm (multi),0.0589,0.0477,0.0723,True
+Leather,frozen dinov2_s14 multi - LBP+GLCM_norm RF,0.1733,0.1552,0.1918,True
+Leather,frozen dinov2_b14: multi - final (rgb),0.0211,0.0156,0.0268,True
+Leather,frozen dinov2_b14: rgb - gray_norm (multi),0.045,0.0359,0.054,True
+Leather,frozen dinov2_b14 multi - LBP+GLCM_norm RF,0.1808,0.1626,0.1995,True
+Leather,"dinov2_b14 - resnet50 (frozen multi, rgb)",0.0172,0.0101,0.0247,True
+Leather,"dinov2_b14 - dinov2_s14 (frozen multi, rgb)",0.0075,0.0017,0.0133,True
+Leather,"dinov2_s14 - resnet18 (frozen multi, rgb)",0.0086,0.0008,0.0165,True
+Leather,efficientnet_b0 - resnet18 (fine-tuned rgb),-0.0314,-0.0445,-0.0169,True
+Leather,mobilenet_v3_large - resnet18 (fine-tuned rgb),-0.0853,-0.1038,-0.0666,True

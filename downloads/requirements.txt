@@ -1,0 +1,16 @@
+numpy
+pandas
+matplotlib
+seaborn
+pillow
+scikit-image
+scipy
+scikit-learn
+opencv-python-headless
+joblib
+jupyter
+nbconvert
+torch
+torchvision
+timm
+safetensors

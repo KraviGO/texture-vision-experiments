@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru" data-root=".">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>05. Признаки без дообучения сети · Атлас текстур</title>
+  <link rel="stylesheet" href="./ui/site.css">
+  <script defer src="./ui/search-index.js"></script>
+  <script defer src="./ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="materials/reports/README.html">Результаты экспериментов</a>
+        <a href="materials/docs/reference/README.html">Справочники</a>
+        <a href="notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="materials/docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="materials/reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="05-frozen.html" aria-current="page"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="materials/sections/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="materials/docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="index.html">Главная</a><span aria-hidden="true">/</span>Глава</nav><h1 class="page-title">05. Признаки без дообучения сети</h1><p class="page-intro">Выбор бэкбона, слоёв и классификатора.</p><article class="prose"><p>Веса сети фиксированы. Извлечение признаков выполняется один раз для данной конфигурации, затем можно сравнивать классификаторы по тому же кэшу. Метрика этой главы — accuracy на <code>val</code>. MINC использует подвыборку <code>train</code> и полный <code>val</code>, GTOS-Mobile — подвыборки обеих частей.</p>
+<h2 id="051-s1-выбор-бэкбона">05.1. S1. Выбор бэкбона</h2>
+<p><strong>Вопрос.</strong> Какие лёгкие сети сильны на одном кадре 224 px?</p>
+<p><strong>Как проверили.</strong> В <a href="materials/shared/lt/fbench.py.html">shared/lt/fbench.py</a> <code>load_model()</code> выбирает предобученную сеть, а <code>extract()</code> сохраняет статистики выбранных слоёв в <code>artifacts/features/frozen_backbones/</code>. <code>run_eval()</code> сравнивает классификаторы. Этот пример читает один конкретный набор признаков, чтобы не смешивать разные варианты агрегации.</p>
+<pre><code class="language-python">import pandas as pd
+
+rows = pd.read_csv('reports/validation/results.csv')
+selected = rows.query(&quot;res == 224 and views == 'c' and clf == 'lda' and spec == 'last4:cls+mean'&quot;)
+by_dataset = selected.groupby(['bb', 'ds']).acc.mean().unstack()
+print(by_dataset.dropna().mean(axis=1).mul(100).nlargest(8).round(1))
+</code></pre>
+<p><strong>Что получилось.</strong> В сводке S1 на признаках <code>last4:cls+mean</code> EUPE-ConvNeXt-T набрал 84,6%, EUPE-ViT-S — 84,2%, DINOv3-S+ — 83,9%. Признаки нескольких слоёв обычно выигрывали 1–3 п.п. у последнего слоя. <a href="materials/docs/reference/research-log.html#15-%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB-%D0%BF%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%BE%D0%BA-%D0%B7%D0%B0%D0%BC%D0%BE%D1%80%D0%BE%D0%B6%D0%B5%D0%BD%D0%BD%D1%8B%D1%85-%D0%BF%D1%80%D0%B8%D0%B7%D0%BD%D0%B0%D0%BA%D0%BE%D0%B2-val-%D1%81%D1%80%D0%B5%D0%B4%D0%BD%D0%B5%D0%B5-%D0%BF%D0%BE-%D0%B2%D1%81%D0%B5%D0%BC-%D1%81%D0%BF%D0%BB%D0%B8%D1%82%D0%B0%D0%BC">Журнал S1, §15.1</a>.</p>
+<p><strong>Где пригодилось.</strong> Стенд сузил выбор до нескольких ViT и CNN для более дорогих проверок. Ограничение ≤30 млн параметров относится к лёгким моделям, крупные сети служат ориентиром.</p>
+<h2 id="052-s2-выбор-разрешения">05.2. S2. Выбор разрешения</h2>
+<p><strong>Вопрос.</strong> Что добавляют 320 и 448 px при том же бэкбоне?</p>
+<p><strong>Как проверили.</strong> Сравнили вид <code>c</code> на 224, 320 и 448 px. Посмотрите столбец <code>res</code> в <a href="materials/reports/validation/results.csv.html">таблице стенда</a> и <code>gflops</code> в <a href="materials/reports/validation/fbench_cost.csv.html">таблице стоимости</a>. У моделей с патчами 14 код округляет номинальное разрешение до кратного 14.</p>
+<p><strong>Что получилось.</strong> На валидации 320 px чаще помогали наборам с крупными исходными кадрами, например FMD (+2,3…+2,9 п.п. в S2). На KTH и GTOS выигрыш был слабее. 448 px редко добавляли заметный результат к 320.</p>
+<p><strong>Где пригодилось.</strong> 224 px стали основой сопоставимых финальных конфигураций, более высокие разрешения остались вариантом для отдельной проверки стоимости.</p>
+<h2 id="053-s3-и-s10-что-брать-с-каждого-слоя">05.3. S3 и S10. Что брать с каждого слоя</h2>
+<p><strong>Вопрос.</strong> Достаточно ли одного вектора сети, или важны распределение локальных признаков и глубина слоя?</p>
+<p><strong>Как проверили.</strong> В <a href="materials/shared/lt/fbench.py.html">shared/lt/fbench.py</a> читайте <code>forward()</code> → <code>encode()</code> → <code>keysel()</code>. Для ViT <code>CLS</code> — глобальный токен, <code>mean</code>/<code>std</code> считают статистики патчей, <code>cov</code> описывает совместное изменение каналов после фиксированной случайной проекции до 32. Для CNN статистики считаются по пространственной карте. S3 также проверил RAE, случайное кодирование токенов. S10 сравнивал признаки по глубине.</p>
+<p><strong>Что получилось.</strong> Добавление ковариации к признакам первого порядка на KTH принесло +3,6 п.п. для DINOv3-S+ в одном из сравнений S3. На DTD эффект был небольшим. В S10 на DTD поздние слои заметно сильнее ранних, на Leather средний слой мог оказаться лучше последнего.</p>
+<p><strong>Где пригодилось.</strong> Финальная конфигурация объединила статистики пяти уровней. Это другой способ извлечения ковариации, чем обучаемая голова E6. <a href="materials/docs/reference/research-log.html">Журнал S3 и S10, §15.3 и §15.6</a>.</p>
+<h2 id="054-s4-линейный-классификатор">05.4. S4. Линейный классификатор</h2>
+<p><strong>Вопрос.</strong> Какой классификатор лучше работает на одних и тех же признаках?</p>
+<p><strong>Как проверили.</strong> Сравнили LDA с усадкой, логистическую регрессию (LR), kNN и ridge. В <a href="materials/shared/lt/fbench.py.html">shared/lt/fbench.py</a> <code>logreg()</code> выбирает регуляризацию во внутренней трёхчастной проверке по обучающим примерам. <code>ridge()</code> подгоняет линейный прогноз с квадратичным штрафом на веса. Для выбора регуляризации он использует оценку с исключением одного обучающего примера (LOO). На полных MINC/GTOS <code>ridge_stream()</code> выбирает параметр на подмножестве <code>train</code> и считает итог на всём <code>train</code>.</p>
+<p><strong>Что получилось.</strong> В одном сравнении EUPE-ConvNeXt ridge превзошёл LDA на DTD примерно на 0,9 п.п., на KTH — на 1,8 п.п. kNN обычно уступал.</p>
+<p><strong>Где пригодилось.</strong> Для итоговой модели выбрали ridge, а логистическую регрессию использовали для базового сравнения. Полная сетка SVM и вариантов нормировки из исходного плана в этом результате не представлена. <a href="materials/reports/validation/results.csv.html">Таблица S4</a> · <a href="08-status.html#082-%D1%83%D1%81%D0%B8%D0%BB%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9-%D0%B7%D0%BE%D0%BD%D0%B4-%D0%B8-%D0%BF%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%BA%D0%B0-lr">Проверка силы LR</a>.</p>
+<h2 id="055-s6-и-s7-дополнение-сетей-и-разрыв-с-крупной-моделью">05.5. S6 и S7. Дополнение сетей и разрыв с крупной моделью</h2>
+<p><strong>Вопрос.</strong> Выгоднее объединить два бэкбона или попробовать перенести признаки крупного учителя?</p>
+<p><strong>Как проверили.</strong> <a href="materials/sections/04_frozen/scripts/fbench_s6_concat.py.html">S6</a> склеивает стандартизованные блоки двух сетей. В S7 сравнили лёгкие модели с DINOv2/3-B/L и рассмотрели разницу по классам.</p>
+<p><strong>Что получилось.</strong> Связка EUPE-ConvNeXt-T + DINOv3-S+ дала 87,0% на <code>val</code>, но использовала около 57 млн параметров. Пара в пределах бюджета DINOv3-S + EfficientNet-B0 прибавила около 0,4 п.п. На KTH у крупной DINOv3-L заметная часть разрыва с DINOv3-S связана с шерстью, вельветом и хлопком.</p>
+<p><strong>Где пригодилось.</strong> В финал вошёл один бэкбон на конфигурацию. Разрыв по классам стал мотивацией для S9 и T2 и показал, что прежняя оценка «потолка» KTH зависела от модели. <a href="materials/docs/reference/research-log.html">Журнал, §15.1 и §15.7</a>.</p>
+</article><nav class="pager" aria-label="Следующая и предыдущая глава"><a href="04-controls.html"><span>Предыдущая глава</span>04. Контрольные опыты и устойчивость</a><a href="06-views.html"><span>Следующая глава</span>06. Масштаб и проверочное обучение</a></nav>
+      <footer class="footer"><a href="index.html">Атлас текстур</a><a href="project.html">Документация проекта</a></footer>
+    </main>
+    <aside class="toc"><nav aria-label="На этой странице"><p>На этой странице</p><a href="#051-s1-выбор-бэкбона">05.1. S1. Выбор бэкбона</a><a href="#052-s2-выбор-разрешения">05.2. S2. Выбор разрешения</a><a href="#053-s3-и-s10-что-брать-с-каждого-слоя">05.3. S3 и S10. Что брать с каждого слоя</a><a href="#054-s4-линейный-классификатор">05.4. S4. Линейный классификатор</a><a href="#055-s6-и-s7-дополнение-сетей-и-разрыв-с-крупной-моделью">05.5. S6 и S7. Дополнение сетей и разрыв с крупной моделью</a></nav></aside>
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>

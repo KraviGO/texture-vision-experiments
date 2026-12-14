@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="ru" data-root="../../../..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Исследовательская книга по классификации текстур на лёгких моделях.">
+  <meta name="theme-color" content="#181427">
+  <title>shortcut_check.py · Атлас текстур</title>
+  <link rel="stylesheet" href="../../../../ui/site.css">
+  <script defer src="../../../../ui/search-index.js"></script>
+  <script defer src="../../../../ui/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="menu-button" aria-label="Оглавление" aria-expanded="false" aria-controls="sidebar" type="button"><i aria-hidden="true"></i></button>
+      <a class="brand" href="../../../../index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Атлас текстур</a>
+      <nav class="top-links" aria-label="Быстрые переходы">
+        <a href="../../../reports/README.html">Результаты экспериментов</a>
+        <a href="../../../docs/reference/README.html">Справочники</a>
+        <a href="../../../../notebooks.html">Ноутбуки</a>
+      </nav>
+      <button class="search-button" type="button" aria-label="Поиск"><i class="search-icon" aria-hidden="true"></i><span>Поиск</span><kbd>/</kbd></button>
+    </div>
+  </header>
+  <button class="shade" type="button" aria-label="Закрыть оглавление" hidden></button>
+  <div class="site-grid">
+    <aside class="sidebar" id="sidebar"><nav aria-label="Оглавление"><a href="../../../../index.html"><i class="nav-icon home" aria-hidden="true"></i>Главная</a><a href="../../../docs/reference/README.html"><i class="nav-icon folder" aria-hidden="true"></i>Справочники</a><a href="../../../reports/README.html"><i class="nav-icon test" aria-hidden="true"></i>Результаты экспериментов</a><a href="../../../../notebooks.html"><i class="nav-icon notes" aria-hidden="true"></i>Ноутбуки</a><p class="nav-label">Главы</p><a href="../../../../01-data.html"><i class="nav-icon data" aria-hidden="true"></i>01. Данные и разбиения</a><a href="../../../../02-baselines.html"><i class="nav-icon baseline" aria-hidden="true"></i>02. Базовые методы</a><a href="../../../../03-training.html"><i class="nav-icon training" aria-hidden="true"></i>03. Дообучение и головы</a><a href="../../../../04-controls.html"><i class="nav-icon controls" aria-hidden="true"></i>04. Контрольные опыты и устойчивость</a><a href="../../../../05-frozen.html"><i class="nav-icon layers" aria-hidden="true"></i>05. Признаки без дообучения сети</a><a href="../../../../06-views.html"><i class="nav-icon views" aria-hidden="true"></i>06. Масштаб и проверочное обучение</a><a href="../../../../07-final.html"><i class="nav-icon test" aria-hidden="true"></i>07. Итоговая оценка на тесте</a><a href="../../../../08-status.html"><i class="nav-icon status" aria-hidden="true"></i>08. Что известно и что осталось</a><p class="nav-label">Материалы</p><a href="../../../../experiments.html"><i class="nav-icon list" aria-hidden="true"></i>Указатель экспериментов</a><a href="../../README.html" aria-current="location"><i class="nav-icon folder" aria-hidden="true"></i>Тематические разделы</a><p class="nav-label">Проект</p><a href="../../../../project.html"><i class="nav-icon folder" aria-hidden="true"></i>Документация проекта</a><a href="../../../docs/run.html"><i class="nav-icon notes" aria-hidden="true"></i>Запуск и воспроизведение</a><a href="../../../../documentation-map.html"><i class="nav-icon folder" aria-hidden="true"></i>Граф документации</a><a href="../../../../contributing.html"><i class="nav-icon notes" aria-hidden="true"></i>Как добавлять главы и эксперименты</a></nav></aside>
+    <main id="content" class="reader">
+      <nav class="crumb" aria-label="Путь к странице"><a href="../../../../index.html">Главная</a><span aria-hidden="true">/</span><a href="../../README.html">Тематические разделы</a><span aria-hidden="true">/</span><a href="../README.html">Данные и разбиения</a></nav><h1 class="page-title">shortcut_check.py</h1><p class="material-path"><code>sections/01_data/scripts/shortcut_check.py</code><a download href="../../../../downloads/sections/01_data/scripts/shortcut_check.py">Скачать файл</a></p><article class="prose"><pre><code>#!/usr/bin/env python3
+&quot;&quot;&quot;Shortcut check for Leather (6 classes): which non-defect cues predict the class, and does texture survive controls?
+
+A. Cue-only probes (5-fold grouped CV from splits/baseline_audit/manifest.csv, LR and RF; chance = 1/6):
+   colour (mean RGB/HSV, channel std) | brightness+contrast (gray mean,std) | low-frequency illumination (4x4 blurred gray)
+   | noise/sharpness (high-pass residual std, Laplacian var, gradient energy) | JPEG/file (size, quant tables, subsampling, ...)
+   | all cues together | texture (lbp+glcm_norm from artifacts/features/baselines/handcrafted/features.npz).
+B. Brightness-tercile transfer: inside every class split images by gray mean into terciles; train on the darkest tercile,
+   test on the brightest (and the reverse). A brightness shortcut collapses, a texture signal should survive.
+C. Brightness-matched class pairs: for each pair of classes with overlapping brightness, evaluate only inside the overlap.
+Outputs: reports/data_audit/shortcut/*.csv, reports/data_audit/figures/14_leather_shortcut.png
+&quot;&quot;&quot;
+import sys, warnings
+from itertools import combinations
+from pathlib import Path
+
+import cv2
+import matplotlib
+matplotlib.use(&quot;Agg&quot;)
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import seaborn as sns
+from joblib import Parallel, delayed
+from PIL import Image, JpegImagePlugin
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+ROOT = Path(__file__).resolve().parents[3]
+DATA, OUT, FIG = ROOT / &quot;data&quot;, ROOT / &quot;reports&quot; / &quot;data_audit&quot; / &quot;shortcut&quot;, ROOT / &quot;reports&quot; / &quot;data_audit&quot; / &quot;figures&quot;
+OUT.mkdir(parents=True, exist_ok=True)
+FIG.mkdir(parents=True, exist_ok=True)
+warnings.filterwarnings(&quot;ignore&quot;)
+SEED = 0
+MODELS = {&quot;LR&quot;: lambda: make_pipeline(StandardScaler(), LogisticRegression(max_iter=5000)),
+          &quot;RF&quot;: lambda: RandomForestClassifier(300, n_jobs=-1, random_state=SEED)}
+
+
+def cues(path):
+    p = DATA / path
+    with Image.open(p) as im:
+        im.load()
+        rgb = np.asarray(im.convert(&quot;RGB&quot;), np.float32)
+        q = im.quantization if hasattr(im, &quot;quantization&quot;) else {}
+        meta = dict(file_kb=p.stat().st_size / 1024, q_luma=sum(q.get(0, [0])), q_chroma=sum(q.get(1, [0])),
+                    subsamp=JpegImagePlugin.get_sampling(im), progressive=int(bool(im.info.get(&quot;progressive&quot;))),
+                    has_icc=int(&quot;icc_profile&quot; in im.info), has_exif=int(len(im.getexif()) &gt; 0),
+                    dpi=float((im.info.get(&quot;dpi&quot;) or (0, 0))[0]), w=im.size[0], h=im.size[1])
+    g = rgb.mean(2)
+    gs = cv2.resize(g, (227, 227), interpolation=cv2.INTER_AREA)           # same scale for noise/sharpness
+    hsv = cv2.cvtColor(np.clip(rgb, 0, 255).astype(np.uint8), cv2.COLOR_RGB2HSV).reshape(-1, 3).mean(0)
+    low = cv2.resize(cv2.GaussianBlur(gs, (0, 0), 6), (4, 4), interpolation=cv2.INTER_AREA).ravel()
+    hp = gs - cv2.GaussianBlur(gs, (0, 0), 1.5)
+    gx, gy = cv2.Sobel(gs, cv2.CV_32F, 1, 0), cv2.Sobel(gs, cv2.CV_32F, 0, 1)
+    return dict(
+        colour=np.r_[rgb.reshape(-1, 3).mean(0), rgb.reshape(-1, 3).std(0), hsv],
+        bright=np.r_[g.mean(), g.std()],
+        illum=low,
+        noise=np.r_[hp.std(), cv2.Laplacian(gs, cv2.CV_32F).var(), np.hypot(gx, gy).mean()],
+        file=np.array([meta[&quot;file_kb&quot;], meta[&quot;q_luma&quot;], meta[&quot;q_chroma&quot;], meta[&quot;subsamp&quot;], meta[&quot;progressive&quot;],
+                       meta[&quot;has_icc&quot;], meta[&quot;has_exif&quot;], meta[&quot;dpi&quot;], meta[&quot;w&quot;], meta[&quot;h&quot;]], np.float64)), meta
+
+
+def cv_acc(X, y, folds, mk):
+    return [(mk().fit(X[folds != k], y[folds != k]).predict(X[folds == k]) == y[folds == k]).mean() for k in sorted(set(folds))]
+
+
+if __name__ == &quot;__main__&quot;:
+    m = pd.read_csv(ROOT / &quot;splits&quot; / &quot;baseline_audit&quot; / &quot;manifest.csv&quot;)
+    m = m[~m.exclude].reset_index(drop=True)
+    d = m[m.dataset == &quot;Leather&quot;]
+    ids = d.index.values
+    y, folds = d.label_id.values, d.fold.values
+    names = d.drop_duplicates(&quot;label_id&quot;).set_index(&quot;label_id&quot;).cls.sort_index()
+    res = Parallel(n_jobs=-1, batch_size=32)(delayed(cues)(p) for p in d.path)
+    C = {k: np.stack([r[0][k] for r in res]) for k in res[0][0]}
+    meta = pd.DataFrame([r[1] for r in res]).assign(cls=d.cls.values)
+    # JPEG/file metadata per class (is any of it class-specific?)
+    jt = meta.groupby(&quot;cls&quot;).agg(file_kb=(&quot;file_kb&quot;, &quot;mean&quot;), q_luma=(&quot;q_luma&quot;, &quot;nunique&quot;), subsamp=(&quot;subsamp&quot;, &quot;nunique&quot;),
+                                 progressive=(&quot;progressive&quot;, &quot;mean&quot;), has_icc=(&quot;has_icc&quot;, &quot;mean&quot;), has_exif=(&quot;has_exif&quot;, &quot;mean&quot;),
+                                 dpi=(&quot;dpi&quot;, &quot;mean&quot;), n_sizes=(&quot;w&quot;, &quot;nunique&quot;))
+    print(&quot;== JPEG / file metadata per class ==\n&quot;, jt.round(2).to_string(), &quot;\n&quot;)
+    jt.round(3).to_csv(OUT / &quot;leather_file_meta_by_class.csv&quot;)
+    z = np.load(ROOT / &quot;artifacts&quot; / &quot;features&quot; / &quot;baselines&quot; / &quot;handcrafted&quot; / &quot;features.npz&quot;, allow_pickle=True)
+    assert list(z[&quot;path&quot;]) == list(m.path), &quot;run sections/02_baselines/scripts/baseline_texture.py first (features out of sync with manifest)&quot;
+    C[&quot;texture (lbp+glcm_norm)&quot;] = np.hstack([z[&quot;lbp&quot;], z[&quot;glcm_norm&quot;]])[ids]
+    C[&quot;all non-texture cues&quot;] = np.hstack([C[k] for k in (&quot;colour&quot;, &quot;bright&quot;, &quot;illum&quot;, &quot;noise&quot;, &quot;file&quot;)])
+    C[&quot;all cues + texture&quot;] = np.hstack([C[&quot;all non-texture cues&quot;], C[&quot;texture (lbp+glcm_norm)&quot;]])
+    C[&quot;mean only (matched on this)&quot;] = C[&quot;bright&quot;][:, :1]
+    order = [&quot;colour&quot;, &quot;bright&quot;, &quot;illum&quot;, &quot;noise&quot;, &quot;file&quot;, &quot;all non-texture cues&quot;, &quot;texture (lbp+glcm_norm)&quot;, &quot;all cues + texture&quot;]
+
+    # ---- A. cue-only probes ----
+    rows = []
+    for k in order:
+        for mn, mk in MODELS.items():
+            a = cv_acc(C[k], y, folds, mk)
+            rows.append(dict(cue=k, model=mn, acc=np.mean(a), sd=np.std(a, ddof=1), n_features=C[k].shape[1]))
+    A = pd.DataFrame(rows).round(3); A.to_csv(OUT / &quot;A_cue_probes.csv&quot;, index=False)
+    print(&quot;== A. accuracy using only one cue (chance 0.167) ==\n&quot;, A.pivot(index=&quot;cue&quot;, columns=&quot;model&quot;, values=&quot;acc&quot;).loc[order].to_string(), &quot;\n&quot;)
+
+    # ---- B. brightness-tercile transfer inside each class ----
+    gm = C[&quot;bright&quot;][:, 0]
+    terc = d.assign(g=gm).groupby(&quot;cls&quot;).g.transform(lambda s: pd.qcut(s, 3, labels=False, duplicates=&quot;drop&quot;)).values
+    rows = []
+    for k in (&quot;bright&quot;, &quot;illum&quot;, &quot;texture (lbp+glcm_norm)&quot;, &quot;all cues + texture&quot;):
+        for mn, mk in MODELS.items():
+            for a_, b_, lab in ((0, 2, &quot;dark-&gt;bright&quot;), (2, 0, &quot;bright-&gt;dark&quot;)):
+                tr, te = terc == a_, terc == b_
+                rows.append(dict(features=k, model=mn, direction=lab, acc=(mk().fit(C[k][tr], y[tr]).predict(C[k][te]) == y[te]).mean()))
+            tr, te = terc != 1, terc == 1                       # control: train on both extremes, test on the middle
+            rows.append(dict(features=k, model=mn, direction=&quot;extremes-&gt;middle&quot;, acc=(mk().fit(C[k][tr], y[tr]).predict(C[k][te]) == y[te]).mean()))
+    B = pd.DataFrame(rows).round(3); B.to_csv(OUT / &quot;B_tercile_transfer.csv&quot;, index=False)
+    print(&quot;== B. train on one brightness tercile of each class, test on another ==\n&quot;,
+          B.pivot_table(index=[&quot;features&quot;, &quot;model&quot;], columns=&quot;direction&quot;, values=&quot;acc&quot;).to_string(), &quot;\n&quot;)
+
+    # ---- C. brightness-matched class pairs ----
+    pr = []
+    for c1, c2 in combinations(sorted(d.label_id.unique()), 2):
+        a, b = gm[y == c1], gm[y == c2]
+        lo, hi = max(np.percentile(a, 10), np.percentile(b, 10)), min(np.percentile(a, 90), np.percentile(b, 90))
+        if hi - lo &lt; 3:
+            continue
+        sel = np.isin(y, [c1, c2]) &amp; (gm &gt;= lo) &amp; (gm &lt;= hi)
+        n1, n2 = (sel &amp; (y == c1)).sum(), (sel &amp; (y == c2)).sum()
+        if min(n1, n2) &lt; 40:
+            continue
+        keep = np.flatnonzero(sel)
+        # balance + equalise the brightness distribution: sample the smaller class&#x27;s brightness bins from the larger one
+        bins = np.linspace(lo, hi, 7)
+        bi = np.digitize(gm, bins)
+        rng = np.random.default_rng(SEED)
+        chosen = []
+        for bb in np.unique(bi[keep]):
+            i1, i2 = keep[(y[keep] == c1) &amp; (bi[keep] == bb)], keep[(y[keep] == c2) &amp; (bi[keep] == bb)]
+            n = min(len(i1), len(i2))
+            if n:
+                chosen += list(rng.choice(i1, n, replace=False)) + list(rng.choice(i2, n, replace=False))
+        chosen = np.array(chosen)
+        if len(chosen) &lt; 60:
+            continue
+        for fs in (&quot;mean only (matched on this)&quot;, &quot;bright&quot;, &quot;texture (lbp+glcm_norm)&quot;):
+            f = folds[chosen]
+            accs = []
+            for k in sorted(set(f)):
+                tr, te = chosen[f != k], chosen[f == k]
+                if len(set(y[te])) &lt; 2 or len(set(y[tr])) &lt; 2:
+                    continue
+                accs.append((MODELS[&quot;RF&quot;]().fit(C[fs][tr], y[tr]).predict(C[fs][te]) == y[te]).mean())
+            pr.append(dict(pair=f&quot;{names[c1]} vs {names[c2]}&quot;, n=len(chosen), band=f&quot;{lo:.0f}-{hi:.0f}&quot;, features=fs, acc=np.mean(accs)))
+    Cdf = pd.DataFrame(pr).round(3)
+    Cdf.to_csv(OUT / &quot;C_matched_pairs.csv&quot;, index=False)
+    if len(Cdf):
+        print(&quot;== C. class pairs with overlapping brightness, brightness distribution equalised, RF, chance 0.5 ==&quot;)
+        print(Cdf.pivot_table(index=[&quot;pair&quot;, &quot;n&quot;, &quot;band&quot;], columns=&quot;features&quot;, values=&quot;acc&quot;).to_string())
+        print(&quot;mean:&quot;, Cdf.groupby(&quot;features&quot;).acc.mean().round(3).to_dict())
+    else:
+        print(&quot;== C. no class pair has enough brightness overlap ==&quot;)
+
+    # ---- figure ----
+    fig, axes = plt.subplots(1, 2, figsize=(15, 4.6))
+    sns.barplot(data=A, y=&quot;cue&quot;, x=&quot;acc&quot;, hue=&quot;model&quot;, order=order, ax=axes[0])
+    axes[0].axvline(1 / 6, color=&quot;k&quot;, ls=&quot;--&quot;, lw=1); axes[0].set_title(&quot;Leather: accuracy by a single cue (пунктир — случайный)&quot;)
+    axes[0].set_xlim(0, 1); axes[0].set_ylabel(&quot;&quot;)
+    sns.barplot(data=B[B.model == &quot;RF&quot;], x=&quot;features&quot;, y=&quot;acc&quot;, hue=&quot;direction&quot;, ax=axes[1])
+    axes[1].axhline(1 / 6, color=&quot;k&quot;, ls=&quot;--&quot;, lw=1); axes[1].tick_params(axis=&quot;x&quot;, rotation=15)
+    axes[1].set_title(&quot;Перенос между тёмными/яркими снимками внутри класса (RF)&quot;); axes[1].set_ylim(0, 1)
+    plt.tight_layout(); plt.savefig(FIG / &quot;14_leather_shortcut.png&quot;, dpi=130, bbox_inches=&quot;tight&quot;)
+    print(&quot;saved&quot;, FIG / &quot;14_leather_shortcut.png&quot;)
+</code></pre></article>
+      <footer class="footer"><a href="../../../../index.html">Атлас текстур</a><a href="../../../../project.html">Документация проекта</a></footer>
+    </main>
+    
+  </div>
+  <dialog class="search-dialog" aria-label="Поиск по книге">
+    <form method="dialog" class="search-form"><label class="sr-only" for="search-input">Запрос</label>
+      <i class="search-icon" aria-hidden="true"></i>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Например, MINC или S13">
+      <button class="close-search" type="submit" aria-label="Закрыть поиск">×</button>
+    </form>
+    <p class="search-note" aria-live="polite"></p>
+    <ul class="search-results"></ul>
+  </dialog>
+</body>
+</html>
